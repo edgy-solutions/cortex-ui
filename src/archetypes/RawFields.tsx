@@ -1,3 +1,4 @@
+import { keyLabel, visibleKeys } from "@/lib/amountKeys";
 import { StructuredValue } from "./StructuredFields";
 
 /**
@@ -13,7 +14,7 @@ import { StructuredValue } from "./StructuredFields";
  */
 
 export function RawFields({ fields }: { fields: Record<string, unknown> }) {
-  const keys = Object.keys(fields).sort();
+  const keys = visibleKeys(fields).sort();
   if (keys.length === 0) return null;
   return (
     <details data-raw-fields={keys.length} className="mt-1">
@@ -28,7 +29,7 @@ export function RawFields({ fields }: { fields: Record<string, unknown> }) {
       <div className="mt-1 space-y-1">
         {keys.map((key) => (
           <div key={key} data-raw-field={key}>
-            <span className="font-mono text-[10px] text-slate-400">{key}</span>
+            <span className="font-mono text-[10px] text-slate-400">{keyLabel(key)}</span>
             <div className="mt-0.5 rounded bg-black/30 p-2 font-mono text-[10px] text-slate-300">
               <StructuredValue value={fields[key]} />
             </div>

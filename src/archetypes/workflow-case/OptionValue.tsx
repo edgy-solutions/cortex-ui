@@ -1,3 +1,5 @@
+import { keyLabel, visibleKeys, withoutOpaque } from "@/lib/amountKeys";
+
 /**
  * One value of an option's `data`, drawn by its own shape. The producer hands the task's option
  * objects through whole (`project_options`: every key but verb/label), so a value is whatever the
@@ -23,7 +25,7 @@ export function OptionValue({ value, depth = 0 }: { value: unknown; depth?: numb
   }
   if (depth >= MAX_DEPTH) {
     // Past the bound the fields still show, as JSON: never a coerced object.
-    return <code data-option-value="deep">{JSON.stringify(value)}</code>;
+    return <code data-option-value="deep">{JSON.stringify(withoutOpaque(value))}</code>;
   }
   if (Array.isArray(value)) {
     if (value.length === 0) {
@@ -43,7 +45,7 @@ export function OptionValue({ value, depth = 0 }: { value: unknown; depth?: numb
       </ol>
     );
   }
-  const keys = Object.keys(value);
+  const keys = visibleKeys(value);
   if (keys.length === 0) {
     return (
       <span className="text-slate-600" data-option-value="empty-record">
@@ -55,7 +57,7 @@ export function OptionValue({ value, depth = 0 }: { value: unknown; depth?: numb
     <dl className="flex flex-col gap-0.5" data-option-value="record">
       {keys.map((key) => (
         <div key={key} className="flex gap-2" data-option-field={key}>
-          <dt className="text-slate-500">{key}</dt>
+          <dt className="text-slate-500">{keyLabel(key)}</dt>
           <dd className="min-w-0 break-all text-slate-300">
             <OptionValue value={(value as Record<string, unknown>)[key]} depth={depth + 1} />
           </dd>

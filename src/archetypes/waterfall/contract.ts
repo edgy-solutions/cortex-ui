@@ -21,6 +21,7 @@
  * "other"` edge is the remainder bar, labelled by `render.other_label`. `value` is ABSOLUTE and
  * `sign` is the step's sign, so a step's signed amount is +value_exact, -value_exact or 0.
  */
+import { readRowCount } from "@/lib/amountKeys";
 import {
   FLOW_DECOMPOSITION_REFUSAL_REASONS,
   FLOW_REFUSAL_WORDS,
@@ -74,6 +75,8 @@ export interface WalkEnd {
   exact: string;
   /** For geometry and text only; the balance is checked on `exact`. */
   value: number;
+  /** How many rows the amount was made from, when one was served. */
+  rowCount: number | undefined;
 }
 
 export interface WalkStep {
@@ -87,6 +90,8 @@ export interface WalkStep {
   exact: string;
   /** Signed amount (for geometry): +value for positive, -value for negative, 0 for zero. */
   signed: number;
+  /** How many rows the amount was made from, when one was served. */
+  rowCount: number | undefined;
 }
 
 export interface WaterfallNote {
@@ -121,7 +126,7 @@ function readEnd(raw: unknown, which: "start" | "end"): WalkEnd | string {
   if (typeof raw.value_exact !== "string" || !WALK_DECIMAL.test(raw.value_exact)) {
     return `walk.${which}.value_exact is not a plain decimal string`;
   }
-  return { label: raw.label, exact: raw.value_exact, value: Number(raw.value_exact) };
+  return { label: raw.label, exact: raw.value_exact, value: Number(raw.value_exact), rowCount: readRowCount(raw.row_count) };
 }
 
 /** A decimal that may be negative, as BigInt units of 10^-scale. */
@@ -160,6 +165,7 @@ export function readWaterfall(comp: any): WaterfallRead {
       sign: n.sign,
       exact,
       signed: n.sign === "zero" ? 0 : n.sign === "negative" ? -Number(exact) : Number(exact),
+      rowCount: n.rowCount,
     };
   });
 

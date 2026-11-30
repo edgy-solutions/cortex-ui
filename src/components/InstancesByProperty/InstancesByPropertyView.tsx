@@ -1,6 +1,7 @@
 import React from "react";
 import type { InstancesByPropertyPayload, IbpColumn, IbpCell, IbpRow } from "./types";
 import { bounded } from "@/lib/boundedWarning";
+import { isOpaqueKey } from "@/lib/amountKeys";
 
 /**
  * INSTANCES_BY_PROPERTY renderer — GENERIC by construction.
@@ -47,7 +48,8 @@ export const InstancesByPropertyView: React.FC<{
    *  Omitted in the mock/standalone render — tabs are then display-only. */
   onSelectFilter?: (value: string) => void;
 }> = ({ payload, onSelectFilter }) => {
-  const { title, columns, rows, target, row_identity, state_vocabulary, group_by } = payload;
+  const { title, rows, target, row_identity, state_vocabulary, group_by } = payload;
+  const columns = payload.columns.filter((c) => !isOpaqueKey(c.key));
   const envelopeReasons = reasonMap(payload.absent_reason);
   const identityKey = row_identity?.key;
   const activeFilter = target?.filter_value;

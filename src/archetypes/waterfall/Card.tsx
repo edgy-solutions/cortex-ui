@@ -68,7 +68,10 @@ export function Waterfall(props: Record<string, unknown>) {
   const barW = Math.max(6, colW * 0.6);
   const maxChars = Math.floor((colW - 4) / CHAR_PX);
   const rotate = maxChars < MIN_WRAP_CHARS;
-  const wrapped = bars.map((b) => (rotate ? [b.label] : wrapLabel(b.label, Math.max(1, maxChars))));
+  // A rotated label is one line, so there the count is in the bar's title alone.
+  const wrapped = bars.map((b) =>
+    rotate ? [b.label] : [b.label, b.rowCount].flatMap((s) => (s === undefined ? [] : wrapLabel(s, Math.max(1, maxChars)))),
+  );
   const labelSpace = rotate
     ? Math.min(180, Math.ceil(Math.max(...bars.map((b) => b.label.length)) * CHAR_PX * 0.72) + 16)
     : Math.max(...wrapped.map((l) => l.length)) * LINE_PX + 12;
@@ -128,6 +131,7 @@ export function Waterfall(props: Record<string, unknown>) {
                 {...(b.kind === "step" ? { "data-waterfall-sign": b.sign } : {})}
                 {...(b.remainder ? { "data-waterfall-remainder": "" } : {})}
               >
+                {b.rowCount !== undefined && <title>{`${b.label}: ${b.text}. ${b.rowCount}`}</title>}
                 <rect
                   x={cx(i) - barW / 2}
                   y={top}

@@ -60,6 +60,7 @@
 // still a leaf. It is imported rather than restated because `MethodInputValue` is the wire's union
 // and a second copy of a union is a second thing to keep in step. See `meshSdkTypes.ts`, which
 // carries the reason the union must not be flattened to `string`.
+import { visibleKeys } from "@/lib/amountKeys";
 import type { MethodInputValue, WireMethodBlock } from "@/api/meshSdkTypes";
 
 /** The exact words drawn where a method block would be, when the producer supplied none. */
@@ -439,6 +440,8 @@ export function readArtifactMethod(components: unknown[], envelope: unknown): Ar
  * emits no cell for it and the table silently loses the fact that the producer sent an empty
  * collection — which for this archetype is the difference between "no entity contributed" and
  * "the projector dropped the rows". It is emitted as `{}` / `[]` so the reader sees it.
+ *
+ * An opaque key (`amountKeys.ts`) is not emitted, so an object holding only that emits nothing.
  */
 export function flattenPayload(payload: unknown, prefix = ""): PayloadCell[] {
   const out: PayloadCell[] = [];
@@ -458,7 +461,7 @@ export function flattenPayload(payload: unknown, prefix = ""): PayloadCell[] {
         out.push({ path: path || "(root)", value: "{}" });
         return;
       }
-      for (const k of keys) walk(v[k], path ? `${path}.${k}` : k);
+      for (const k of visibleKeys(v)) walk(v[k], path ? `${path}.${k}` : k);
       return;
     }
     out.push({ path: path || "(root)", value: formatLeaf(v) });

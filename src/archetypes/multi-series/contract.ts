@@ -44,6 +44,7 @@
  * made that claim on the reader's behalf. Refusing names the problem; drawing it hides one.
  */
 
+import { readRowCount, rowCountText } from "@/lib/amountKeys";
 import { formatAmount } from "@/lib/formatAmount";
 import { showMeasure } from "@/lib/showMeasure";
 
@@ -176,6 +177,19 @@ export interface MultiSeriesData {
   series: SeriesDecl[];
   /** The single unit every series shares, or null when they are all dimensionless. */
   unit: string | null;
+}
+
+/**
+ * A point as its tooltip writes it: the value, then how many rows it was made from when the row
+ * carries `evidence: {<series key>: {row_count}}` for that series (invincible-agent #610).
+ * Pure, because jsdom draws no chart.
+ */
+export function pointText(v: unknown, seriesKey: unknown, row: unknown, unit: string | null): string {
+  const value = typeof v === "number" ? formatSeriesValue(v, unit) : String(v ?? "—");
+  const evidence = isRecord(row) && isRecord(row.evidence) ? row.evidence : {};
+  const own = typeof seriesKey === "string" && Object.hasOwn(evidence, seriesKey) ? evidence[seriesKey] : undefined;
+  const n = isRecord(own) ? readRowCount(own.row_count) : undefined;
+  return n === undefined ? value : `${value} · ${rowCountText(n)}`;
 }
 
 function isRecord(v: unknown): v is Record<string, unknown> {

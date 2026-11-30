@@ -18,6 +18,9 @@ import {
 import { useReviewShapes } from "./useReviewShapes";
 import { EmptyConfirmCard } from "./EmptyConfirmCard";
 import { readEmptyConfirmTask } from "@/lib/emptyConfirm";
+import { ServedWarnings } from "@/components/ServedWarnings/ServedWarnings";
+import { readServedWarnings, warningChoicesOf } from "@/lib/servedWarnings";
+import { keyLabel, visibleKeys } from "@/lib/amountKeys";
 import { GrantReviewCard } from "@/components/access/GrantReviewCard";
 import { readGrantReviewTask } from "@/lib/accessProposal";
 
@@ -117,7 +120,7 @@ function readSuggestionEntries(
   const suggestion = payload.suggestion;
   const entries: Array<{ key: string; value: Scalar }> = [];
   let skipped = 0;
-  for (const key of Object.keys(suggestion)) {
+  for (const key of visibleKeys(suggestion)) {
     const value = suggestion[key];
     if (isScalar(value)) entries.push({ key, value });
     else skipped += 1;
@@ -235,6 +238,7 @@ function GenericApprovalTaskCard({ task }: { task: ApprovalTaskPayload }) {
   // any task carrying them regardless of what decision state the rest of the card is in.
   const suggestion = readSuggestionEntries(task.payload);
   const evidenceItems = readEvidenceItems(task.payload);
+  const warnings = readServedWarnings(warningChoicesOf(task.payload));
 
   return (
     <div className="glass-panel p-6 my-4 border-cyan-500/20">
@@ -260,6 +264,12 @@ function GenericApprovalTaskCard({ task }: { task: ApprovalTaskPayload }) {
         </p>
       </div>
 
+      {warnings !== null && (
+        <div className="mb-4">
+          <ServedWarnings read={warnings} />
+        </div>
+      )}
+
       {task.summary && (
         <p className="text-sm text-slate-300 mb-4 leading-relaxed">{task.summary}</p>
       )}
@@ -277,7 +287,7 @@ function GenericApprovalTaskCard({ task }: { task: ApprovalTaskPayload }) {
         >
           {suggestion.entries.map(({ key, value }) => (
             <p key={key} className="text-[11px] font-mono text-slate-300">
-              <span className="text-slate-500">{key}:</span> {String(value)}
+              <span className="text-slate-500">{keyLabel(key)}:</span> {String(value)}
             </p>
           ))}
         </div>

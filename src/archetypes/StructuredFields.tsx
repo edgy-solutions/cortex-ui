@@ -9,6 +9,8 @@
  * (`noJsonDump.test.tsx`) greps it for both.
  */
 
+import { keyLabel, visibleKeys } from "@/lib/amountKeys";
+
 function isPlainObject(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
@@ -21,13 +23,13 @@ function scalarText(v: unknown): string {
 }
 
 function KeyValueTable({ fields }: { fields: Record<string, unknown> }) {
-  const keys = Object.keys(fields).sort();
+  const keys = visibleKeys(fields).sort();
   return (
     <table className="w-full border-collapse font-mono text-[10px]">
       <tbody>
         {keys.map((key) => (
           <tr key={key} data-structured-field={key} className="align-top">
-            <td className="pr-2 py-0.5 text-slate-400 whitespace-nowrap">{key}</td>
+            <td className="pr-2 py-0.5 text-slate-400 whitespace-nowrap">{keyLabel(key)}</td>
             <td className="py-0.5 text-slate-300 break-words">
               <StructuredValue value={fields[key]} />
             </td>
@@ -59,7 +61,7 @@ export function StructuredValue({ value }: { value: unknown }) {
     );
   }
   if (isPlainObject(value)) {
-    const n = Object.keys(value).length;
+    const n = visibleKeys(value).length;
     if (n === 0) return <span>{"{0 keys}"}</span>;
     return (
       <details>
@@ -89,7 +91,7 @@ export function StructuredFields({
    */
   notDrawn?: string;
 }) {
-  const count = Object.keys(fields).length;
+  const count = visibleKeys(fields).length;
   return (
     <div className="rounded border border-white/10 bg-black/30 p-2 backdrop-blur">
       {notDrawn === undefined ? (
@@ -103,11 +105,11 @@ export function StructuredFields({
       )}
       <table data-structured-fields={count} className="w-full border-collapse font-mono text-[10px]">
         <tbody>
-          {Object.keys(fields)
+          {visibleKeys(fields)
             .sort()
             .map((key) => (
               <tr key={key} data-structured-field={key} className="align-top">
-                <td className="pr-2 py-0.5 text-slate-400 whitespace-nowrap">{key}</td>
+                <td className="pr-2 py-0.5 text-slate-400 whitespace-nowrap">{keyLabel(key)}</td>
                 <td className="py-0.5 text-slate-300 break-words">
                   <StructuredValue value={fields[key]} />
                 </td>

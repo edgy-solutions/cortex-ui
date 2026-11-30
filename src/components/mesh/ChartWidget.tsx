@@ -1,3 +1,4 @@
+import { ROW_COUNT_KEY, visibleKeys } from "@/lib/amountKeys";
 import { useMemo } from 'react';
 import { CHART_ROW_REQUIREMENTS } from './ChartWidget.contract';
 import {
@@ -127,7 +128,8 @@ export function normalizeChartData(
   // GROUP BY produces and what the backend's chart_data emitter is
   // expected to honor). If a key's type varies row-to-row, the
   // first-row classification still gives a sensible answer.
-  const keys = Object.keys(first);
+  // `row_count` says how many rows an amount was made from. It is not an amount to plot.
+  const keys = visibleKeys(first).filter((k) => k !== ROW_COUNT_KEY);
   const categoricalKeys: string[] = [];
   const numericKeys: string[] = [];
   for (const k of keys) {

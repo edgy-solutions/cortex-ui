@@ -1,3 +1,4 @@
+import { ROW_COUNT_KEY, isOpaqueKey, readRowCount, rowCountText } from "@/lib/amountKeys";
 import { Fragment, useState } from "react";
 import { formatAmount } from "@/lib/formatAmount";
 import { ServedProvenance, readServedProvenance } from "../ServedProvenance";
@@ -221,7 +222,9 @@ function extrasOf(row: ContributionRow): {
   // sees a complete row and a key is missing from it.
   const dropped: string[] = [];
   for (const [k, v] of Object.entries(row as unknown as Record<string, unknown>)) {
-    if (CONSUMED_FIELDS.has(k)) continue;
+    if (CONSUMED_FIELDS.has(k) || isOpaqueKey(k)) continue;
+    // Drawn on the row itself; one that is not a count stays an extra.
+    if (k === ROW_COUNT_KEY && readRowCount(v) !== undefined) continue;
     const shown = displayableExtra(v);
     if (shown === null) {
       // ⛔ "THE PRODUCER SENT NOTHING" AND "A VALUE EXISTS THAT THIS CARD CANNOT DRAW" ARE
@@ -243,6 +246,17 @@ function extrasOf(row: ContributionRow): {
     extras.push([k, shown]);
   }
   return { extras, dropped };
+}
+
+/** How many rows the amount was made from, when the row carries a count. */
+function RowCount({ row }: { row: ContributionRow }) {
+  const n = readRowCount((row as unknown as Record<string, unknown>)[ROW_COUNT_KEY]);
+  if (n === undefined) return null;
+  return (
+    <span className="mt-1 block font-mono text-[9px] text-slate-400">
+      {rowCountText(n)}
+    </span>
+  );
 }
 
 /** The row's nameless count of what the detail view holds. */
@@ -558,6 +572,7 @@ export function ContributionRanking({
                   />
                 </span>
                 {/* How many other fields the producer sent for this row — see extrasOf. */}
+                <RowCount row={r} />
                 <ExtraCount row={r} />
                 {/* A CAVEAT BELONGS ON ITS ROW. This one says a level-of-effort account's
                     schedule variance is structurally zero and carries no information about

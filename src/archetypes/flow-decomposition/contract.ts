@@ -54,6 +54,7 @@
  * adds BigInts.
  */
 
+import { readRowCount } from "@/lib/amountKeys";
 import { readServedProvenance } from "../ServedProvenance";
 
 export const FLOW_SIGNS = ["positive", "negative", "zero"] as const;
@@ -127,6 +128,8 @@ export interface FlowNode {
   value: number;
   /** The exact decimal string, when the edge carried one. */
   exact: string | undefined;
+  /** How many rows the amount was made from, when the edge carried a count. */
+  rowCount: number | undefined;
   parent: string | null;
   children: string[];
 }
@@ -167,6 +170,8 @@ interface RawEdge {
   target: string[];
   value: number;
   exact: string | undefined;
+  /** How many rows the amount was made from, when the edge carried a count. */
+  rowCount: number | undefined;
   sign: FlowSign;
   level: number;
   kind: FlowNodeKind;
@@ -208,6 +213,7 @@ function readEdge(raw: unknown, index: number): RawEdge | Extract<FlowRead, { ok
     target,
     value,
     exact: value_exact as string | undefined,
+    rowCount: readRowCount(raw.row_count),
     sign: sign as FlowSign,
     level,
     kind: node_kind as FlowNodeKind,
@@ -317,6 +323,7 @@ export function readFlowTable(comp: any): FlowRead {
       sign: e.sign,
       value: e.value,
       exact: e.exact,
+      rowCount: e.rowCount,
       parent: e.source === null ? null : keyOf(e.source),
       children: [],
     });

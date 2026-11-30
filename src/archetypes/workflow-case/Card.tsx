@@ -8,6 +8,9 @@ import { selectPendingTasks, useHumanTaskStore } from "@/store/useHumanTaskStore
 import { useTaskKindStore } from "@/store/useTaskKindStore";
 import { useShallow } from "zustand/react/shallow";
 import { caseOptions } from "./caseOptions";
+import { ServedWarnings } from "@/components/ServedWarnings/ServedWarnings";
+import { readServedWarnings, warningsFullyRead } from "@/lib/servedWarnings";
+import { isOpaqueKey, keyLabel, visibleKeys, withoutOpaque } from "@/lib/amountKeys";
 import { OptionValue } from "./OptionValue";
 import type {
   CaseApproval,
@@ -75,10 +78,10 @@ function CaseArtifact({ uri, label }: { uri: string; label: string }) {
       )}
       {state.s === "open" && (
         <dl className="mt-1 flex flex-col gap-0.5" data-artifact-record>
-          {(rec ? Object.keys(rec) : []).map((k) => (
+          {(rec ? visibleKeys(rec) : []).map((k) => (
             <div key={k} className="flex gap-2 font-mono text-[10px] text-slate-500">
-              <dt>{k}</dt>
-              <dd className="text-slate-300">{recordText(rec![k])}</dd>
+              <dt>{keyLabel(k)}</dt>
+              <dd className="text-slate-300">{recordText(withoutOpaque(rec![k]))}</dd>
             </div>
           ))}
         </dl>
@@ -205,6 +208,9 @@ export function WorkflowCase({ case: payload }: WorkflowCaseProps) {
           ))}
         </ul>
       </div>
+
+      {/* WARNINGS — every option's, once, before the stages and before anything that can be chosen. */}
+      <ServedWarnings read={readServedWarnings(options)} />
 
       {/* STAGES — every instance's own domain_stages, in order. The current stage is marked
           only when the producer named one that the definition actually has; an unrecognised or
@@ -364,9 +370,10 @@ export function WorkflowCase({ case: payload }: WorkflowCaseProps) {
               >
                 <p className="font-mono text-[11px] text-slate-200">{option.label}</p>
                 <dl className="flex flex-col gap-0.5">
-                  {Object.keys(option.data).map((key) => (
+                  {/* The warnings block above drew a wholly read list; one it could not read stays here too. */}
+                  {Object.keys(option.data).filter((key) => !isOpaqueKey(key) && (key !== "warnings" || !warningsFullyRead(option.data[key]))).map((key) => (
                     <div key={key} className="flex gap-2 font-mono text-[10px] text-slate-500" data-option-field={key}>
-                      <dt>{key}</dt>
+                      <dt>{keyLabel(key)}</dt>
                       <dd className="min-w-0 text-slate-300">
                         <OptionValue value={option.data[key]} />
                       </dd>

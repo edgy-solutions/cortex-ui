@@ -71,7 +71,7 @@ function Refusal({ reason, detail, fields }: { reason: keyof typeof FLOW_REFUSAL
   );
 }
 
-function HoverContent({ table, active, payload }: { table: FlowTable; active?: boolean; payload?: { payload?: { key?: string } }[] }) {
+export function HoverContent({ table, active, payload }: { table: FlowTable; active?: boolean; payload?: { payload?: { key?: string } }[] }) {
   const key = payload?.[0]?.payload?.key;
   const hover = active && key !== undefined ? hoverFor(table, key) : undefined;
   if (!hover) return null;
@@ -81,6 +81,7 @@ function HoverContent({ table, active, payload }: { table: FlowTable; active?: b
       {hover.valueLabel !== undefined && <span className="text-slate-400">{hover.valueLabel}</span>}
       <span>{hover.value}</span>
       <span className="text-slate-400">{hover.signWords}</span>
+      {hover.rowCount !== undefined && <span>{hover.rowCount}</span>}
       {hover.zeroList !== undefined && <span className="text-slate-400">{hover.zeroList}</span>}
       {hover.sink !== undefined && <span className="text-slate-400">{hover.sink}</span>}
     </div>

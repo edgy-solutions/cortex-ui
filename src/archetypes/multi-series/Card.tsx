@@ -21,6 +21,7 @@ import {
 } from "@/lib/chartPalette";
 import {
   formatSeriesValue,
+  pointText,
   readReference,
   validateMultiSeries,
   type SeriesDecl,
@@ -184,7 +185,10 @@ export function MultiSeries({
                 fontFamily: "monospace",
                 fontSize: 11,
               }}
-              formatter={(v: unknown) => (typeof v === "number" ? fmt(v) : String(v ?? "—"))}
+              formatter={(v: unknown, _name: unknown, item: unknown) => {
+                const it = item as { dataKey?: unknown; payload?: unknown } | undefined;
+                return pointText(v, it?.dataKey, it?.payload, unit);
+              }}
             />
             <Legend
               align="left"

@@ -2,6 +2,7 @@
  * The bars the card draws — pure, so what is drawn is tested without a DOM. `contract.ts` reads
  * and refuses; this file walks the running total. Steps are in the order they were served.
  */
+import { rowCountText } from "@/lib/amountKeys";
 import { signedText } from "../flow-decomposition/model";
 import type { WaterfallTable } from "./contract";
 import type { FlowSign } from "../flow-decomposition/contract";
@@ -17,7 +18,11 @@ export interface Bar {
   to: number;
   /** `+1,000`, `−35`, `1,200`: the sign is in the words, never colour alone; the unit is in the header. */
   text: string;
+  /** `Row count: 3`, when the amount was served with one. */
+  rowCount: string | undefined;
 }
+
+const counted = (n: number | undefined): string | undefined => (n === undefined ? undefined : rowCountText(n));
 
 const totalText = (value: number, unit: string | undefined): string =>
   value < 0 ? signedText("negative", -value, unit) : signedText("zero", value, unit);
@@ -32,6 +37,7 @@ export function buildBars(t: WaterfallTable): Bar[] {
       from: 0,
       to: t.start.value,
       text: totalText(t.start.value, undefined),
+      rowCount: counted(t.start.rowCount),
     },
   ];
   let running = t.start.value;
@@ -45,6 +51,7 @@ export function buildBars(t: WaterfallTable): Bar[] {
       from: running,
       to,
       text: signedText(s.sign, Math.abs(s.signed), undefined),
+      rowCount: counted(s.rowCount),
     });
     running = to;
   }
@@ -56,6 +63,7 @@ export function buildBars(t: WaterfallTable): Bar[] {
     from: 0,
     to: t.end.value,
     text: totalText(t.end.value, undefined),
+    rowCount: counted(t.end.rowCount),
   });
   return bars;
 }

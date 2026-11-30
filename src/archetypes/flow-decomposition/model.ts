@@ -19,6 +19,7 @@
  * deeper. When the drawn maximum level M exceeds the sink's level L, the band continues to the
  * right edge through hidden pass-through nodes at L+1..M, each linked with the sink's value.
  */
+import { rowCountText } from "@/lib/amountKeys";
 import type { FlowNode, FlowSign, FlowTable } from "./contract";
 
 export interface DrawnNode {
@@ -150,6 +151,7 @@ export interface Hover {
   valueLabel: string | undefined;
   value: string;
   signWords: string;
+  rowCount: string | undefined;
   zeroList: string | undefined;
   sink: string | undefined;
 }
@@ -164,6 +166,7 @@ export function hoverFor(table: FlowTable, key: string): Hover | undefined {
     valueLabel: table.valueLabel,
     value: signedText(node.sign, node.value, table.unit),
     signWords: node.sign,
+    rowCount: node.rowCount === undefined ? undefined : rowCountText(node.rowCount),
     zeroList: zeros.length > 0 ? `${zeros.length} at zero: ${zeros.join(", ")}` : undefined,
     sink: node.kind === "other" ? "sink (collapsed items)" : undefined,
   };
