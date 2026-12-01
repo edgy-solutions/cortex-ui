@@ -1,13 +1,10 @@
 /**
  * drillRows -- the rows an amount was computed from: the reader and the request shapes. Pure, no transport.
  *
- * INERT. Built against engine-fin's shapes (invincible-agent #590 at 1168d216, a draft; its packet
- * `sessions/2026-11-28-packet-fin-to-74-cortex-the-drill-shapes.md`) and mounted nowhere: the BFF's drill
- * routes are lane 74's, so there is no `DrillSource` over HTTP here. 74 named them on 2026-11-29: the page
- * is `POST /finance/measure/fin_drill_rows` with `{params: {drill, offset, limit}}`, an existing route whose
- * verb is unreleased; the download is `POST /finance/drill_rows/download` with `{params: {drill, format}}`,
- * which does not exist yet. The architect, via Chris, 2026-11-29: "don't put it on the menu until 74's routes
- * are in a release cortex pins."
+ * Built against engine-fin's shapes (invincible-agent #590) and lane 74's two BFF routes (#603), both in
+ * invincible-agent-0.4.94 (8c63f83a). The requests are sent by `fetchDrillPage` and `downloadDrillRows` in
+ * `src/api/client.ts`. The architect, via Chris, 2026-12-01: "Mount the drill panel, shown only where the
+ * server serves a drill target."
  *
  * `drill` IS OPAQUE. A non-empty string, carried byte for byte: never parsed, trimmed, built or checked
  * for a prefix. Absent means the answer offers no rows for that amount, and `drill_unavailable` says why.
@@ -24,28 +21,67 @@ const count = (v: unknown): number | null => (typeof v === "number" && Number.is
 
 // -- What an answer offers ---------------------------------------------------------
 
-/** One amount whose rows can be opened. `rowCount` is null when the answer carried none. */
+/** One amount whose rows can be opened. `rowCount` is null when the answer's count is not a whole number. */
 export interface DrillTarget {
+  /** What the served answer calls the amount. Never read from `drill`. */
   path: string[];
-  kind: "edge" | "member";
   drill: string;
   rowCount: number | null;
 }
 
-/** The amounts of a served flow table that offer their rows, each edge followed by its sink's members. */
-export function readDrillTargets(rows: unknown): DrillTarget[] {
-  const out: DrillTarget[] = [];
-  const offer = (raw: unknown, kind: DrillTarget["kind"]) => {
-    if (!isRec(raw)) return;
-    const { target, drill, row_count } = raw;
-    if (!Array.isArray(target) || target.length === 0 || !target.every((s) => typeof s === "string")) return;
-    if (typeof drill !== "string" || drill === "") return;
-    out.push({ path: target as string[], kind, drill, rowCount: count(row_count) });
-  };
-  for (const edge of Array.isArray(rows) ? rows : []) {
-    offer(edge, "edge");
-    if (isRec(edge) && Array.isArray(edge.members)) for (const m of edge.members) offer(m, "member");
+/** The keys that name an object; the first one carried wins. */
+const NAME_KEYS = ["label", "entity_name", "instance_label", "period"] as const;
+
+/** What an object calls itself: a flow node's whole path, else one name under what it sits in. */
+function ownPath(node: Record<string, unknown>, at: string[]): string[] | null {
+  const { target } = node;
+  if (Array.isArray(target) && target.length > 0 && target.every((s) => typeof s === "string")) return target as string[];
+  for (const key of NAME_KEYS) {
+    const v = text(node[key]);
+    if (v !== null) return [...at, v];
   }
+  return null;
+}
+
+/** A served series' label by its key, where the answer declares its series. */
+function seriesLabels(component: Record<string, unknown>): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const s of Array.isArray(component.series) ? component.series : []) {
+    const key = isRec(s) ? text(s.key) : null;
+    const label = isRec(s) ? text(s.label) : null;
+    if (key !== null && label !== null) out.set(key, label);
+  }
+  return out;
+}
+
+/**
+ * Every amount of a served answer that offers its rows, at any depth and in the order served. Which
+ * archetype it is does not matter: the engine marks an amount with `drill` AND `row_count` together,
+ * so an object carrying both is a target, and one carrying `drill` alone is some other field's name.
+ */
+export function readDrillTargets(component: unknown): DrillTarget[] {
+  const out: DrillTarget[] = [];
+  if (!isRec(component)) return out;
+  const labels = seriesLabels(component);
+  // `at` is the nearest named ancestor's path; `key` is where this value sits under it.
+  const visit = (v: unknown, at: string[], key: string, listItem: boolean): void => {
+    if (Array.isArray(v)) {
+      v.forEach((x, i) => visit(x, at, `${key} ${i + 1}`, true));
+      return;
+    }
+    if (!isRec(v)) return;
+    const root = v === component;
+    const named = root ? null : ownPath(v, at);
+    const here = named ?? (root ? ["this answer"] : [...at, labels.get(key) ?? key]);
+    if ("row_count" in v && typeof v.drill === "string" && v.drill !== "") {
+      out.push({ path: here, drill: v.drill, rowCount: count(v.row_count) });
+    }
+    // An unnamed object only groups; a name, or a place in a list, goes into the path below it.
+    const below = root ? [] : (named ?? (listItem ? here : at));
+    // `components` are answers of their own, each drawn and read by itself.
+    for (const [k, x] of Object.entries(v)) if (k !== "components") visit(x, below, k, false);
+  };
+  visit(component, [], "", false);
   return out;
 }
 
@@ -54,6 +90,11 @@ export const readDrillUnavailable = (envelope: unknown): string | null =>
   isRec(envelope) ? text(envelope.drill_unavailable) : null;
 
 // -- The requests ------------------------------------------------------------------
+
+/** The page's verb, under the declared `POST /finance/measure/{fn}`. */
+export const DRILL_PAGE_VERB = "fin_drill_rows";
+/** The file's route (invincible-agent #603). Not in the BFF snapshot at the sibling pin. */
+export const DRILL_DOWNLOAD_PATH = "/finance/drill_rows/download";
 
 export const DRILL_PAGE_DEFAULT = 50;
 export const DRILL_PAGE_MAX = 500;
@@ -83,7 +124,7 @@ export interface DrillFile {
   filename: string | null;
 }
 
-/** The seam 74's routes fill. A refusal is thrown as the axios error, its JSON body already parsed. */
+/** The two requests. A refusal is thrown as the axios error, its JSON body already parsed. */
 export interface DrillSource {
   page(params: DrillPageParams): Promise<unknown>;
   download(params: DrillDownloadParams): Promise<DrillFile>;

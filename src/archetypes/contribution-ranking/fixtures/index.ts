@@ -28,6 +28,10 @@ export const CONTRIBUTION_RANKING_ABSENCES = [
   // Payload claims: the producer truncated and declared the tail / the declared tail is inconsistent.
   "data-withheld-tail",
   "data-withheld-disagree",
+  // The remainder as one served row (agreed with engine-fin 2026-11-23, not served yet).
+  "data-other-tail",
+  "data-other-unchecked",
+  "data-other-refused",
   // #528 (80dcbbae): the producer's source sentence, drawn verbatim by `ServedProvenance`.
   "data-served-provenance",
 ] as const;
@@ -91,6 +95,19 @@ export const FINANCE_VARIANCE_DRIVERS_ROWS = [
     contribution_exact:"120000.00", bcws_exact:"1200000.00", bcwp_exact:"1200000.00", acwp_exact:"1080000.00",
     share_of_total_exact:"-0.1061946902654867256637168142" },
 ] as unknown as ContributionRow[];
+
+/**
+ * The remainder as one served row, last, with the contributors it stands for. COMPOSED: the shape is the
+ * one agreed with engine-fin on 2026-11-23, no engine serves it, and the figures are round and invented.
+ */
+export const OTHER_ROW = {
+  entity_id: "other", entity_name: "All other", node_kind: "other",
+  contribution: -40000, contribution_exact: "-40000.00", share_of_total: 0.05, favourable: false,
+  members: [
+    { entity_name: "Control Account 5.5", contribution: -70000.5, contribution_exact: "-70000.50" },
+    { entity_name: "Control Account 6.1", contribution: 30000.5, contribution_exact: "30000.5" },
+  ],
+} as unknown as ContributionRow;
 
 /** TRANSCRIBED from `finance_agent/seed.py::notional_banner` at producer 950b3eb9, as MULTI_SERIES's fixture has it. */
 const NOTIONAL_BANNER =
@@ -260,6 +277,27 @@ export const CONTRIBUTION_RANKING_FIXTURES: ContributionRankingFixture[] = [
     })) as unknown as ContributionRow[],
     value_unit: "USD",
     declares: ["data-extra-columns", "data-withheld-disagree"],
+  },
+  {
+    name: "the remainder as one served row, its members summing to it",
+    rows: [...COMPLETE, OTHER_ROW],
+    value_unit: "USD",
+    declares: ["data-other-tail"],
+  },
+  {
+    name: "the remainder as one served row, with a member whose exact amount was not served",
+    rows: [
+      ...COMPLETE,
+      { ...OTHER_ROW, members: [{ entity_name: "Control Account 5.5", contribution: -40000 }] } as unknown as ContributionRow,
+    ],
+    value_unit: "USD",
+    declares: ["data-other-tail", "data-other-unchecked"],
+  },
+  {
+    name: "the remainder as one served row that its members do not sum to",
+    rows: [...COMPLETE, { ...OTHER_ROW, contribution_exact: "-40000.01" } as unknown as ContributionRow],
+    value_unit: "USD",
+    declares: ["data-other-refused"],
   },
   {
     name: "the producer served a data_provenance sentence (the notional banner)",

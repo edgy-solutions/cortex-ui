@@ -26,37 +26,80 @@ import {
 
 describe("what an answer offers", () => {
   it("offers each edge, then its sink's members, with the served counts (a 0 is a count)", () => {
-    expect(readDrillTargets(FLOW_ROWS).map((t) => t.kind)).toEqual(["edge", "edge", "member", "member"]);
-    expect(readDrillTargets(FLOW_ROWS).map((t) => t.rowCount)).toEqual([3, 2, 2, 0]);
-    expect(readDrillTargets(FLOW_ROWS)).toEqual([
-      { path: ["PRG-B", "1.1"], kind: "edge", drill: DRILL_EDGE, rowCount: 3 },
-      { path: ["PRG-B", "other"], kind: "edge", drill: DRILL_SINK, rowCount: 2 },
-      { path: ["PRG-B", "1.2"], kind: "member", drill: DRILL_MEMBER_A, rowCount: 2 },
-      { path: ["PRG-B", "1.3"], kind: "member", drill: DRILL_MEMBER_B, rowCount: 0 },
+    expect(readDrillTargets({ archetype: "X", rows: FLOW_ROWS })).toEqual([
+      { path: ["PRG-B", "1.1"], drill: DRILL_EDGE, rowCount: 3 },
+      { path: ["PRG-B", "other"], drill: DRILL_SINK, rowCount: 2 },
+      { path: ["PRG-B", "1.2"], drill: DRILL_MEMBER_A, rowCount: 2 },
+      { path: ["PRG-B", "1.3"], drill: DRILL_MEMBER_B, rowCount: 0 },
     ]);
   });
 
   it("offers nothing when the read had no as-of, and repeats the served reason", () => {
-    expect(readDrillTargets(FLOW_ROWS_NO_AS_OF)).toEqual([]);
+    expect(readDrillTargets({ rows: FLOW_ROWS_NO_AS_OF })).toEqual([]);
     expect(readDrillUnavailable({ drill_unavailable: "as_of_unavailable" })).toBe("as_of_unavailable");
     expect(readDrillUnavailable({})).toBeNull();
     expect(readDrillUnavailable(undefined)).toBeNull();
   });
 
+  it("offers a ranked row by its name, and its nested members under it", () => {
+    const member = { label: "m", row_count: 1, drill: "c" };
+    const rows = [
+      { entity_id: "1", entity_name: "Alpha", row_count: 2, drill: "a" },
+      { entity_id: "2", entity_name: "Rest", row_count: 3, drill: "b", members: [member] },
+    ];
+    expect(readDrillTargets({ rows }).map((t) => [t.path, t.drill])).toEqual([
+      [["Alpha"], "a"],
+      [["Rest"], "b"],
+      [["Rest", "m"], "c"],
+    ]);
+  });
+
+  it("offers a period's evidence under the period, by the series' served label, else its key", () => {
+    const rows = [{ period: "P03", cpi: 0.9, evidence: { cpi: { row_count: 4, drill: "a" }, spi: { row_count: 5, drill: "b" } } }];
+    expect(readDrillTargets({ series: [{ key: "cpi", label: "CPI" }, { key: "spi" }], rows }).map((t) => [t.path, t.rowCount])).toEqual([
+      [["P03", "CPI"], 4],
+      [["P03", "spi"], 5],
+    ]);
+  });
+
+  it("offers a walk's two ends by their labels, else by which end they are", () => {
+    const walk = { start: { label: "Budget", value: 1, row_count: 1, drill: "a" }, end: { value: 2, row_count: 0, drill: "b" } };
+    expect(readDrillTargets({ walk }).map((t) => t.path)).toEqual([["Budget"], ["end"]]);
+  });
+
+  it("a nameless row is named by its place, and the answer itself as the answer", () => {
+    const t = { row_count: 1, drill: "d" };
+    expect(readDrillTargets({ rows: [{}, t] })[0].path).toEqual(["rows 2"]);
+    expect(readDrillTargets({ rows: [{}, { cpi: t }] })[0].path).toEqual(["rows 2", "cpi"]);
+    expect(readDrillTargets({ label: "not this", ...t })[0].path).toEqual(["this answer"]);
+    expect(readDrillTargets({ rows: [{ target: ["a", 1], ...t }] })[0].path).toEqual(["rows 1"]);
+    expect(readDrillTargets({ rows: [{ target: [], ...t }] })[0].path).toEqual(["rows 1"]);
+  });
+
   it.each(["no prefix at all", " leading and trailing ", "fd2.x", "{\"as_of\":1}"])("carries %j byte for byte", (drill) => {
-    expect(readDrillTargets([{ target: ["a"], drill, row_count: 1 }])[0].drill).toBe(drill);
+    expect(readDrillTargets({ rows: [{ target: ["a"], drill, row_count: 1 }] })[0].drill).toBe(drill);
     expect(drillPageParams(drill, 0).drill).toBe(drill);
   });
 
-  it("skips an amount with no drill string or no path, and keeps the ones after it", () => {
-    const good = { target: ["a"], drill: "d" };
-    const skipped = [null, { target: ["a"], drill: "" }, { target: ["a"], drill: 4 }, { target: [], drill: "d" }, { target: ["a", 1], drill: "d" }, { drill: "d" }];
-    expect(readDrillTargets([...skipped, good])).toEqual([{ path: ["a"], kind: "edge", drill: "d", rowCount: null }]);
-    expect(readDrillTargets({ rows: [good] })).toEqual([]);
+  it("a field that is only NAMED drill is no target: the engine serves it with a count", () => {
+    const rows = [{ target: ["a"], drill: "3/8 in" }, { target: ["b"], row_count: 2 }, { target: ["c"], drill: "d", row_count: 1 }];
+    expect(readDrillTargets({ rows }).map((t) => t.path)).toEqual([["c"]]);
+  });
+
+  it("skips a drill that is not a non-empty string, and keeps the amounts after it", () => {
+    const good = { target: ["a"], drill: "d", row_count: null };
+    const skipped = [null, "x", ...["", 4, null, { row_count: 1 }].map((drill) => ({ target: ["b"], drill, row_count: 1 }))];
+    expect(readDrillTargets({ rows: [...skipped, good] })).toEqual([{ path: ["a"], drill: "d", rowCount: null }]);
+    for (const v of [null, undefined, "x", [good]]) expect(readDrillTargets(v)).toEqual([]);
+  });
+
+  it("the answers inside an answer are not its own", () => {
+    const t = { row_count: 1, drill: "d" };
+    expect(readDrillTargets({ components: [{ rows: [{ label: "a", ...t }] }] })).toEqual([]);
   });
 
   it("a count that is not a whole number is no count", () => {
-    for (const row_count of [-1, 1.5, "3", null]) expect(readDrillTargets([{ target: ["a"], drill: "d", row_count }])[0].rowCount).toBeNull();
+    for (const row_count of [-1, 1.5, "3", null]) expect(readDrillTargets({ rows: [{ target: ["a"], drill: "d", row_count }] })[0].rowCount).toBeNull();
   });
 });
 

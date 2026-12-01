@@ -22,7 +22,9 @@
  * remove a hand FlowDecomposition row for the same subject. Subjects are compared as strings.
  *
  * A block's `archetype` is the object CLASS (cortex's `object_uri`), not cortex's `archetype` token.
- * Cortex can draw a class only if some assembled row already carries it; that row is the template.
+ * Cortex can draw a class if some assembled row carries it, and that row is the template; or if an
+ * archetype package names it as its `servedClass`, and the package's contract is the template. The
+ * second form is how an archetype with no hand row reaches the menu: the served block puts it there.
  * A served pair with no template is reported as `undrawable` and not registered.
  *
  * Each block is validated on its own: one bad block is skipped and named, the rest are kept. Unknown
@@ -31,6 +33,8 @@
  * the fits unioned in first-seen order.
  */
 import type { AssembledCapability } from "@/registry/assembleCapabilities";
+import { ARCHETYPE_PACKAGES } from "@/archetypes/registry";
+import type { ArchetypePackage } from "@/archetypes/defineArchetype";
 
 export interface ServedBlock {
   subject: string;
@@ -117,6 +121,33 @@ function union(a: string[], b: string[]): string[] {
   return out;
 }
 
+/** What a package's contract says about itself, as `assembleDerivedCapabilities` reads a binding's. */
+interface PackageContract {
+  archetype: string;
+  component?: string;
+  consumer?: string;
+  layout: AssembledCapability["layout"];
+  fields: Record<string, unknown>;
+}
+
+/** The template an archetype package gives for the class it says a served block may name. */
+function packageTemplate(pkg: ArchetypePackage, servedClass: string): AssembledCapability {
+  const contract = pkg.contract as unknown as PackageContract;
+  return {
+    subject_uri: "",
+    object_uri: servedClass,
+    archetype: contract.archetype,
+    component: contract.component ?? "",
+    consumer: contract.consumer,
+    layout: contract.layout,
+    expected_fields: Object.keys(contract.fields),
+    persona_fit: [],
+    domain_fit: [],
+    contract: pkg.contract as unknown as AssembledCapability["contract"],
+    contract_source: "derived",
+  };
+}
+
 /**
  * contract_source: the copied row keeps the TEMPLATE's value (`...template`). The type allows only
  * "derived" | "legacy"; the served row draws through the template's contract, so its provenance is
@@ -141,6 +172,10 @@ export function mergeServedBlocks(
   // Index BEFORE any replacement: this is how cortex knows it can draw the class.
   const templates = new Map<string, AssembledCapability>();
   for (const c of assembled) if (!templates.has(c.object_uri)) templates.set(c.object_uri, c);
+  for (const pkg of ARCHETYPE_PACKAGES.values()) {
+    const { servedClass } = pkg;
+    if (servedClass !== undefined && !templates.has(servedClass)) templates.set(servedClass, packageTemplate(pkg, servedClass));
+  }
 
   const pairs = new Map<string, { subject: string; archetype: string; persona: string[]; domain: string[] }>();
   for (const b of read.blocks) {

@@ -342,6 +342,7 @@ const CALLS: Record<string, Case[]> = {
     { name: "check_only, range (#364)", op: "POST /ingest/export/notices", run: () => (client as any).checkNoticesExport("p1", { range: { from: "2026-01-01", to: "2026-01-31" } }) },
   ],
   downloadNoticesExport: [{ name: "download", op: "POST /ingest/export/notices", run: () => (client as any).downloadNoticesExport("p1", ["i1"]) }],
+  fetchDrillPage: [{ name: "plain", op: "POST /finance/measure/{fn}", run: () => (client as any).fetchDrillPage({ drill: "fd1.x", offset: 50, limit: 25 }) }],
   fetchIngestExportProfiles: [{ name: "plain", op: "GET /ingest/export/profiles", run: () => (client as any).fetchIngestExportProfiles() }],
   fetchIngestExtraction: [{ name: "plain", op: "GET /ingest/{ingest_id}/extraction", run: () => (client as any).fetchIngestExtraction("i1") }],
   fetchReviewShapes: [{ name: "plain", op: "GET /review-shapes", run: () => (client as any).fetchReviewShapes() }],
@@ -363,6 +364,7 @@ const NOT_TRANSPORT: Record<string, string> = {
   requestFull: "the typed core, whole-response variant: exercised by fetchEntitlements / healthCheck / fetchIngestSource",
   fileAccessProposal: "POST /access/proposals: CORTEX-PROPOSED (ADR-0062 section 7, Draft; docs/specs/access-request-cards.md), not in the BFF snapshot yet; the wire is spelled once in src/lib/accessProposal.ts and sealed by accessProposal.test.ts",
   fetchIllustrationContent: "GET {content_path}: producer-chosen path from an ILLUSTRATION payload, guarded by gatewayRelativePath; not a BFF op (consumed-routes.md, 'Not BFF routes')",
+  downloadDrillRows: "POST /finance/drill_rows/download (invincible-agent #603, in 0.4.94 at 8c63f83a), not in the BFF snapshot at the sibling pin; the path is spelled once in src/lib/drillRows.ts and the request is sealed by src/components/drill/DrillPanel.test.tsx",
   fetchCaseArtifact: "GET {output_artifact.uri}: the URI the case payload carries (GET /cases/{case_id}/action, a declared op reached untyped through the shared api instance, bearer attached), guarded by gatewayRelativePath",
 };
 

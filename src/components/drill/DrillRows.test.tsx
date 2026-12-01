@@ -1,6 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
 import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { ABSENT_MARK } from "@/lib/cardExport";
 import type { DrillDownloadParams, DrillFile, DrillPageParams, DrillSource, DrillTarget } from "@/lib/drillRows";
@@ -14,7 +12,7 @@ import { DrillRows } from "./DrillRows";
 beforeEach(() => saveBlob.mockReset());
 afterEach(() => cleanup());
 
-const target = (over: Partial<DrillTarget> = {}): DrillTarget => ({ path: ["PRG-B", "1.1"], kind: "edge", drill: DRILL_EDGE, rowCount: null, ...over });
+const target = (over: Partial<DrillTarget> = {}): DrillTarget => ({ path: ["PRG-B", "1.1"], drill: DRILL_EDGE, rowCount: null, ...over });
 const file = (filename: string | null): DrillFile => ({ blob: new Blob(["x"]), filename });
 
 /** A source that serves `total` rows, and the record of what it was asked. */
@@ -282,31 +280,5 @@ describe("what did not arrive", () => {
       [false, 0],
       [true, 0],
     ]);
-  });
-});
-
-describe("INERT", () => {
-  const SRC = join(process.cwd(), "src");
-  const OWN = ["lib/drillRows.ts", "components/drill/DrillRows.tsx"];
-  const files: string[] = [];
-  (function walk(dir: string) {
-    for (const name of readdirSync(dir)) {
-      const p = join(dir, name);
-      if (statSync(p).isDirectory()) walk(p);
-      else if (/\.tsx?$/.test(name) && !/\.(test|fixtures)\.tsx?$/.test(name)) files.push(p);
-    }
-  })(SRC);
-  const rel = (p: string) => p.slice(SRC.length + 1).replace(/\\/g, "/");
-  const sourceOf = new Map(files.map((p) => [rel(p), readFileSync(p, "utf8")]));
-
-  it("the census reaches the tree, the two files and the API client", () => {
-    expect(sourceOf.size).toBeGreaterThan(200);
-    for (const f of [...OWN, "api/client.ts"]) expect(sourceOf.has(f), f).toBe(true);
-    expect(sourceOf.get("components/drill/DrillRows.tsx")).toMatch(/drillRows/i);
-  });
-
-  it("nothing else in src names the module, the component or the verb", () => {
-    const naming = [...sourceOf].filter(([f, src]) => !OWN.includes(f) && /drillRows|fin_drill_rows|drill_rows|components\/drill/i.test(src)).map(([f]) => f);
-    expect(naming).toEqual([]);
   });
 });

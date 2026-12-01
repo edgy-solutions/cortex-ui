@@ -25,6 +25,7 @@ import {
   type ExportProfile,
 } from "@/lib/reviewExport";
 import { readTaskKindsResponse } from "@/lib/taskDeclaration";
+import { DRILL_DOWNLOAD_PATH, DRILL_PAGE_VERB, type DrillDownloadParams, type DrillFile, type DrillPageParams } from "@/lib/drillRows";
 import { readAskableMeasures, readAskableRefusal, type AskableRead } from "@/lib/askableMeasures";
 import type { SendCell } from "@/lib/sendReadiness";
 import { readSeedConflict, type AskBearingRefusal } from "@/lib/askBearingRefusal";
@@ -1461,6 +1462,30 @@ export async function downloadNoticesExport(
       await jsonRefusalBody(err);
       throw err;
     });
+  return { blob: res.data, filename: filenameFromDisposition(res.headers?.["content-disposition"] as string | undefined) };
+}
+
+/**
+ * The rows an amount was computed from. The page is the declared `POST /finance/measure/{fn}` with the
+ * drill verb; the body is untyped and read by `readDrillPage`. A non-2xx throws the axios error.
+ */
+export async function fetchDrillPage(params: DrillPageParams): Promise<unknown> {
+  return request("POST /finance/measure/{fn}", {
+    path: { fn: DRILL_PAGE_VERB },
+    body: { params: { ...params } } as BffOps["POST /finance/measure/{fn}"]["body"],
+  });
+}
+
+/**
+ * The server's own file of the same rows: `POST /finance/drill_rows/download` (invincible-agent #603, in
+ * 0.4.94; not in the snapshot at the sibling pin, so NOT_TRANSPORT in the request seal). A Blob refusal
+ * is re-read as JSON before the axios error is thrown.
+ */
+export async function downloadDrillRows(params: DrillDownloadParams): Promise<DrillFile> {
+  const res = await api.post<Blob>(DRILL_DOWNLOAD_PATH, { params }, { responseType: "blob" }).catch(async (err: unknown) => {
+    await jsonRefusalBody(err);
+    throw err;
+  });
   return { blob: res.data, filename: filenameFromDisposition(res.headers?.["content-disposition"] as string | undefined) };
 }
 

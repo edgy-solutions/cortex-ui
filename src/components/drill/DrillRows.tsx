@@ -22,8 +22,7 @@ import {
  * The rows an amount was computed from: one paged table, in the order and columns the server declares,
  * and the server's own file.
  *
- * INERT. Mounted nowhere, and there is no HTTP `DrillSource` (see `src/lib/drillRows.ts`): the population
- * arm of `DrillRows.test.tsx` fails the day either stops being true.
+ * Mounted by `DrillPanel`, which draws it only for a target the server served.
  *
  * A refused page shows no rows: the refusal says the figures moved, and rows left under it would be read
  * as current. A refused DOWNLOAD leaves the table, whose rows were served.

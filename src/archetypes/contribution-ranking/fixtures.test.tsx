@@ -144,6 +144,8 @@ describe("CONTRIBUTION_RANKING fixtures discriminate", () => {
       "data-extra-count",
       // The VALUE of `data-withheld-tail` on the same element — one fact, its count.
       "data-withheld-count",
+      // The VALUE of `data-other-tail`: how many contributors the row stands for.
+      "data-other-members",
       "data-inspector-extras",
       "data-inspector-dropped",
     ]);

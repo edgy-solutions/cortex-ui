@@ -102,6 +102,8 @@ describe("each surface that prints keys it was never told about", () => {
     cleanup();
     const { container } = render(draw(NESTED));
     expect(container.innerHTML).not.toContain(TOKEN);
+    // The panel that opens the rows is the one place the word may stand; its own seal is DrillPanel.test.
+    container.querySelector("[data-drill-panel]")?.remove();
     expect(container.innerHTML).not.toContain("drill");
   });
 

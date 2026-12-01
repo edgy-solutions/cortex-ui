@@ -1,6 +1,6 @@
 /**
- * The WATERFALL package, assembled. cortex-PROPOSED (see `row.ts`). NOT advertised on the
- * capability menu until invincible-agent #553 is deployed (see `advertise.test.ts`).
+ * The WATERFALL package, assembled. cortex-PROPOSED (see `row.ts`). It has no hand row: it is on the
+ * capability menu when the server serves a block for its class (see `advertise.test.ts`).
  */
 import { defineArchetype } from "@/archetypes/defineArchetype";
 import { Waterfall } from "./Card";
@@ -16,4 +16,5 @@ export default defineArchetype({
   reads: WATERFALL_ENVELOPE_FIELDS,
   absences: WATERFALL_ABSENCES,
   fixtures: WATERFALL_FIXTURES,
+  servedClass: "mesh:Waterfall",
 });

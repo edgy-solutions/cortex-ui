@@ -125,4 +125,12 @@ describe("defineArchetype", () => {
       }),
     ).toThrow(/fixture "a stray fixture" declares "data-not-in-absences", which is outside absences/);
   });
+
+  it("refuses a servedClass that is not a class name, and keeps one that is", () => {
+    for (const servedClass of ["", "Waterfall", "mesh:", "mesh:waterfall", "mesh:Water fall"]) {
+      expect(() => defineArchetype({ ...validInput(), servedClass }), servedClass).toThrow(/servedClass .* is not a class name/);
+    }
+    expect(defineArchetype({ ...validInput(), servedClass: "mesh:Thing2" }).servedClass).toBe("mesh:Thing2");
+    expect("servedClass" in defineArchetype(validInput())).toBe(false);
+  });
 });

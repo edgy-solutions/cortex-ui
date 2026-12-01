@@ -41,6 +41,8 @@ import { commitDrag } from "@/lib/planDrag";
 import { DecisionRecord } from "@/components/planning/DecisionRecord";
 import { markTaskResolvedByTaskId } from "@/lib/useTaskArtifactSync";
 import { ProvenanceFloorLabel } from "@/components/ingest/ProvenanceFloorLabel";
+import { DrillPanel } from "@/components/drill/DrillPanel";
+import { ServedExplanations } from "@/archetypes/ServedExplanations";
 import { IngestEntryBody } from "@/components/ingest/IngestEntryBody";
 
 /**
@@ -646,8 +648,8 @@ const renderComponent = (
 
     case "WATERFALL": {
       // cortex-proposed (see waterfall/row.ts). Chosen only by the served render.shape on the
-      // server; a FLOW_DECOMPOSITION carrying `walk` still draws as a flow above. Not advertised
-      // until invincible-agent #553 is deployed (waterfall/advertise.test.ts).
+      // server; a FLOW_DECOMPOSITION carrying `walk` still draws as a flow above. On the menu only
+      // when the server serves a block for its class (waterfall/advertise.test.ts).
       const pkg = archetypePackage("WATERFALL");
       if (!pkg) break;
       const Waterfall = pkg.Card;
@@ -683,14 +685,17 @@ const renderComponent = (
       // COMPETING_MEASURES case's note on `assembleCapabilities.test.ts`'s JSX-tag scan.
       const ContributionRanking = pkg.Card;
       return (
-        <ContributionRanking
-          {...{
-            [pkg.row.payload_key]: comp[pkg.row.payload_key],
-            ...pick(comp, pkg.reads),
-          }}
-          valid_as_of={comp.valid_as_of}
-          state_version={comp.state_version}
-        />
+        <>
+          <ContributionRanking
+            {...{
+              [pkg.row.payload_key]: comp[pkg.row.payload_key],
+              ...pick(comp, pkg.reads),
+            }}
+            valid_as_of={comp.valid_as_of}
+            state_version={comp.state_version}
+          />
+          <ServedExplanations explanations={comp.explanations} withheld={comp.explanations_withheld} />
+        </>
       );
     }
 
@@ -881,6 +886,9 @@ export const SemanticInterpreter: React.FC<SemanticInterpreterProps> = ({ payloa
                 2026-09-30 dispatch — see ingestWire.ts for the prior name). */}
             <ProvenanceFloorLabel component={comp} />
             {renderComponent(comp, previewRows, artifactId)}
+            {/* The rows under an amount, for every archetype alike: drawn only when the served answer
+                carries a drill target, so an answer without one draws nothing here. */}
+            <DrillPanel component={comp} />
             {/* THE RAW SECTION — mounted HERE, at the one place every dispatched component passes
                 through (package cases, switch cases, the acted-on and not-found defaults, and the
                 `break` fall-throughs alike), never per branch. The human's 2026-10-07 ruling

@@ -52,6 +52,12 @@ export interface ArchetypePackageInput<
    */
   readonly noAbsence?: { readonly reason: string };
   readonly fixtures: readonly TFixture[];
+  /**
+   * The object class a served menu block names for this archetype. Present means cortex offers the
+   * archetype when the server serves a block for that class, with no hand row of its own
+   * (`src/lib/menuBlocks.ts`). Absent means the menu carries it only through an assembled row.
+   */
+  readonly servedClass?: string;
 }
 
 export type ArchetypePackage<
@@ -69,7 +75,7 @@ export function defineArchetype<
   TContract extends ArchetypeContractLike,
   TFixture extends ArchetypeFixtureLike,
 >(pkg: ArchetypePackageInput<TContract, TFixture>): ArchetypePackage<TContract, TFixture> {
-  const { id, contract, row, reads, absences, fixtures, noAbsence } = pkg;
+  const { id, contract, row, reads, absences, fixtures, noAbsence, servedClass } = pkg;
 
   if (!id || !ID_PATTERN.test(id)) {
     fail(id, `id must be non-empty and match ${ID_PATTERN}`);
@@ -101,6 +107,9 @@ export function defineArchetype<
   if (noAbsence && !noAbsence.reason?.trim()) {
     fail(id, "noAbsence.reason must not be empty or whitespace — state the measured fact");
   }
+  if (servedClass !== undefined && !/^[a-z]+:[A-Z][A-Za-z0-9]*$/.test(servedClass)) {
+    fail(id, `servedClass ${JSON.stringify(servedClass)} is not a class name`);
+  }
   for (const fixture of fixtures) {
     for (const declared of fixture.declares) {
       if (!absences.includes(declared)) {
@@ -121,6 +130,7 @@ export function defineArchetype<
     reads,
     absences,
     ...(noAbsence ? { noAbsence } : {}),
+    ...(servedClass !== undefined ? { servedClass } : {}),
     fixtures,
   });
 }

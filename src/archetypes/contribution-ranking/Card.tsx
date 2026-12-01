@@ -8,6 +8,7 @@ import {
   validateContributionRanking,
   type ContributionRow,
 } from "./contract";
+import { partitionRows, type OtherTail } from "./otherTail";
 
 /**
  * CONTRIBUTION_RANKING — N entities ordered by how much each contributes to one total.
@@ -60,6 +61,9 @@ const CONSUMED_FIELDS = new Set([
   // an extra.
   "withheld_contributors",
   "withheld_contribution",
+  // Says which row stands for the rest — read by `partitionRows`. A member list is not here: on a
+  // ranked row it is a value this card has no one-cell form for.
+  "node_kind",
 ]);
 
 export type WithheldTail =
@@ -127,6 +131,9 @@ export function readWithheldTail(rows: readonly ContributionRow[]): WithheldTail
  *   data-card-extras      CARD-LEVEL fields the payload carried beyond the ones it consumes
  *   data-withheld-tail    the producer truncated the ranking and declared the tail
  *   data-withheld-disagree the declared tail is inconsistent across rows
+ *   data-other-tail       one served row stands for the contributors not ranked, and opens to them
+ *   data-other-unchecked  that row's members could not be summed against it: an exact amount is absent
+ *   data-other-refused    a row that is not a ranked contributor was not drawn, and why
  *
  * EXCLUDED AS PRESENTATIONAL, each with its reason:
  *
@@ -145,7 +152,7 @@ export function readWithheldTail(rows: readonly ContributionRow[]): WithheldTail
  *                             reading as `note`: the producer sent nothing, so there is no
  *                             withheld thing to declare. ⚠ NOT the same fact as a bound that
  *                             ARRIVED and was not drawn, which is the W4-2 defect itself.
- *   inspector open/closed     reader state, not payload state.
+ *   inspector open/closed     reader state, not payload state. The other row's member list likewise.
  *   bar width                 derived from the largest share present, for legibility. It asserts
  *                             nothing the figures do not already say.
  *   freshness stamp absent    `valid_as_of`/`state_version` absent means the payload carried no
@@ -327,6 +334,70 @@ function toneOf(row: ContributionRow) {
   return TONE.unstated;
 }
 
+/** The one row that stands for the contributors not ranked. It has no rank, and opens to its members in place. */
+function OtherRow({ tail, unit, signed, widest }: { tail: OtherTail; unit: string | undefined; signed: boolean; widest: number }) {
+  const { row, members, checked } = tail;
+  const tone = toneOf(row);
+  const share = typeof row.share_of_total === "number" ? row.share_of_total : null;
+  const { members: _members, ...rest } = row as ContributionRow & { members?: unknown };
+  return (
+    <li data-other-tail className="px-2 py-2" onPointerDown={(e) => e.stopPropagation()}>
+      <details>
+        <summary className="cursor-pointer list-none">
+          <span className="flex items-baseline gap-3">
+            <span className="w-5 flex-shrink-0" />
+            <span className="text-[15px] text-slate-300 truncate min-w-0 flex-1">
+              {row.entity_name}
+              <span className="font-mono text-[10px] text-slate-500" data-other-members={members.length}>
+                {" "}
+                · {members.length} {members.length === 1 ? "contributor" : "contributors"} · open
+              </span>
+            </span>
+            <span className={`font-mono text-[15px] font-semibold tabular-nums ${tone.text}`}>
+              {signed && row.contribution > 0 ? "+" : ""}
+              {formatAmount(row.contribution, unit)}
+            </span>
+            <span className="font-mono text-[11px] text-slate-500 w-16 text-right tabular-nums">
+              {share === null ? <span data-share-absent>—</span> : `${showMeasure(share * 100)}%`}
+            </span>
+          </span>
+          <span className="mt-1.5 block h-1.5 w-full rounded-full bg-slate-100/[.07]">
+            <span
+              className={`block h-full rounded-full ${tone.bar}`}
+              style={{ width: share !== null && widest > 0 ? `${Math.min(100, (Math.abs(share) / widest) * 100)}%` : "0%" }}
+            />
+          </span>
+        </summary>
+        <ul className="mt-1 ml-8 flex flex-col gap-1">
+          {members.map((m, i) => (
+            <li key={i} className="font-mono text-[11px] text-slate-400 tabular-nums">
+              <span className="flex gap-3">
+                <span className="min-w-0 flex-1 truncate">{m.entity_name}</span>
+                <span>
+                  {signed && m.contribution > 0 ? "+" : ""}
+                  {formatAmount(m.contribution, unit)}
+                </span>
+              </span>
+              <RowCount row={m as ContributionRow} />
+              <InspectorExtras row={m as ContributionRow} />
+            </li>
+          ))}
+        </ul>
+        <div className="ml-8">
+          <InspectorExtras row={rest as ContributionRow} />
+        </div>
+      </details>
+      <RowCount row={row} />
+      {!checked && (
+        <span className="mt-1 block font-mono text-[9px] text-amber-400/70" data-other-unchecked>
+          not checked against its contributors: an exact amount was not served
+        </span>
+      )}
+      {row.note && <span className="mt-1 block font-mono text-[9px] text-amber-400/70 leading-snug">{row.note}</span>}
+    </li>
+  );
+}
+
 function DeliberateEmpty({ reason, scope, provenance }: { reason: string; scope?: string; provenance?: string }) {
   return (
     <div className="glass-panel p-6 my-4 border-amber-500/20">
@@ -375,16 +446,20 @@ export function ContributionRanking({
   state_version?: number;
 }) {
   const [selected, setSelected] = useState<ContributionRow | null>(null);
-  const result = validateContributionRanking(rows);
+  const { items, other, refused } = partitionRows(rows);
+  const result = validateContributionRanking(items);
   if (result.kind === "empty") {
     return <DeliberateEmpty reason={result.reason} scope={scope_label} provenance={readServedProvenance(data_provenance)} />;
   }
   const ranked = result.rows;
+  // What is on screen: the ranked rows and the one that stands for the rest. The scale, the signs and
+  // the legend describe these; the ranks and the contributor count are the ranked rows' alone.
+  const drawn = other === null ? ranked : [...ranked, other.row];
 
   // The bar's full width is the LARGEST share present, so the ranking stays legible when every
   // contributor is small. Scaling to 100% would draw four invisible bars for a set whose
   // biggest driver is 9%. Computed from what is shown, never from an assumed total.
-  const widest = ranked.reduce(
+  const widest = drawn.reduce(
     (m, r) => (typeof r.share_of_total === "number" ? Math.max(m, Math.abs(r.share_of_total)) : m),
     0,
   );
@@ -407,7 +482,7 @@ export function ContributionRanking({
    * cortex owes is to say that the judgement is MISSING rather than to draw as if it were
    * neutral.
    */
-  const judged = ranked.filter((r) => typeof r.favourable === "boolean").length;
+  const judged = drawn.filter((r) => typeof r.favourable === "boolean").length;
   const noneJudged = judged === 0;
 
   /**
@@ -427,8 +502,9 @@ export function ContributionRanking({
    * the plus distinguishes two directions; if none is, there is no second direction for it to
    * distinguish and it is decoration with a false reading attached.
    */
-  const signedSet = ranked.some((r) => r.contribution < 0);
-  const tail = readWithheldTail(ranked);
+  const signedSet = drawn.some((r) => r.contribution < 0);
+  // With the other row drawn, the per-row pair is the same remainder said again (checked in partitionRows).
+  const tail: WithheldTail = other === null ? readWithheldTail(ranked) : { kind: "none" };
 
   /**
    * THE BOUND, GIVEN THE SAME TREATMENT AS A ROW'S EXTRAS — and through the SAME function, not
@@ -601,6 +677,12 @@ export function ContributionRanking({
             the rows disagree on what was withheld — tail not shown
           </li>
         )}
+        {other !== null && <OtherRow tail={other} unit={value_unit} signed={signedSet} widest={widest} />}
+        {refused.map((why, i) => (
+          <li key={i} data-other-refused className="px-2 py-2 font-mono text-[10px] text-amber-500/70">
+            not drawn: {why}
+          </li>
+        ))}
       </ol>
 
       {/* WHAT THE MARKS MEAN on the left, WHAT THE COLOURS MEAN on the right. Split because
@@ -627,7 +709,7 @@ export function ContributionRanking({
             </span>
             {/* A MIXED SET IS ALSO A CLAIM. Some rows judged and some not is a different payload
                 from all judged, and grey among colours must not read as a third verdict. */}
-            {judged < ranked.length && (
+            {judged < drawn.length && (
               <span className="flex items-center gap-1.5" data-legend-partial>
                 <span className="inline-block w-3 h-2 rounded-sm bg-slate-500/60" /> not stated
               </span>
