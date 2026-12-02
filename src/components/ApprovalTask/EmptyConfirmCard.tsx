@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { CheckCircle2, ClipboardCheck, FileSearch } from "lucide-react";
 import { formatRequestedBy } from "@/lib/requestedBy";
-import { verbLabel } from "@/lib/taskDeclaration";
+import { taskStateWord, verbLabel } from "@/lib/taskDeclaration";
 import { ADD_MISSED_PART_NOT_BUILT_MESSAGE, whyInWords, type EmptyConfirmTask } from "@/lib/emptyConfirm";
 import type { ApprovalTaskPayload } from "./ApprovalTaskCard";
 import { PdfEvidencePane } from "./PdfEvidencePane";
@@ -57,7 +57,7 @@ export function EmptyConfirmCard({ task, empty }: { task: ApprovalTaskPayload; e
                 : "text-pink-300 border-pink-500/40 bg-pink-500/10"
             }`}
           >
-            {done ? "Recorded" : (task.task_state ?? "pending")}
+            {done ? "Recorded" : taskStateWord(task.task_state, task.decision)}
           </span>
         </div>
         <p className="text-[10px] text-cyan-400/70 uppercase tracking-[0.2em] font-mono font-bold">

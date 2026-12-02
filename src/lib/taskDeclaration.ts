@@ -193,6 +193,16 @@ export function verbLabel(verb: string): string {
 }
 
 /**
+ * THE WORD FOR A TASK'S STATE, wherever one is drawn. Open or unstated reads `pending`. A decided task reads as
+ * the decision that was made, spelled by `verbLabel`, when this page holds it; only without one does the stored
+ * state show. The stored state alone said "approved" for every verb (2026-12-01, a maintenance disposition).
+ */
+export function taskStateWord(state: string | undefined, decision?: string): string {
+  if (state === undefined || state === "pending") return "pending";
+  return decision ? verbLabel(decision) : state;
+}
+
+/**
  * The verbs the task card offers for a declaration, IN THE DECLARATION'S ORDER (never sorted).
  * With no declaration, NO verbs: fail closed (architect 2026-10-30: "no declaration means no actions;
  * 'approved/rejected' as a default is exactly a hard-coded case"). Shared by `useTaskAct` and the case card's options.

@@ -4,6 +4,7 @@ import { useCurrentArtifact } from "@/store/useCanvasStore";
 import { taskKindTitle } from "@/lib/taskKindRegistry";
 import { useTaskKindStore } from "@/store/useTaskKindStore";
 import { formatRequestedBy } from "@/lib/requestedBy";
+import { taskStateWord } from "@/lib/taskDeclaration";
 
 /**
  * HUD context for a selected TASK — the same contract the HUD gives an answer
@@ -53,7 +54,7 @@ export function TaskContextCard() {
               : "text-slate-400 border-white/10 bg-white/5"
           }`}
         >
-          {pending ? "pending" : task.task_state}
+          {taskStateWord(task.task_state, task.decision)}
         </span>
       </div>
 

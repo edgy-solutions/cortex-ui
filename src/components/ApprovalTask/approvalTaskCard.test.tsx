@@ -1127,7 +1127,8 @@ describe("roll #12's resume refusals", () => {
     );
     render(<ApprovalTaskCard task={task("workflow_ack")} />);
     fireEvent.click(document.querySelector('[data-verb="approved"]')!);
-    await waitFor(() => expect(markTaskResolvedByTaskId).toHaveBeenCalledWith("t1"));
+    // The row settles as what LANDED (the 409's decision), not the verb pressed: 2026-12-01 fix 2.
+    await waitFor(() => expect(markTaskResolvedByTaskId).toHaveBeenCalledWith("t1", "rejected"));
     expect(toast.error).toHaveBeenCalled();
     const [message] = vi.mocked(toast.error).mock.calls[0];
     expect(message).toContain("already resolved");

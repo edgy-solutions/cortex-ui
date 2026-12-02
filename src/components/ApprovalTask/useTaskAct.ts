@@ -164,7 +164,7 @@ export function useTaskAct(task: ApprovalTaskPayload) {
           ? { stage: res.stage as string, sentence, ...(typeof res.attempt === "number" ? { attempt: res.attempt } : {}) }
           : {}),
       });
-      markTaskResolvedByTaskId(task.task_id);
+      markTaskResolvedByTaskId(task.task_id, decision);
       // A promote with row edits files them as an extraction_defect; the toast names it.
       const filed =
         typeof res.extraction_defect === "string" && res.extraction_defect.trim() !== ""
@@ -250,8 +250,8 @@ export function useTaskAct(task: ApprovalTaskPayload) {
          * so `decision` (the verb the person just tried) is not what happened — `d.decision` and
          * `d.acted_by`, the settled row's own fields, are.
          */
-        markTaskResolvedByTaskId(task.task_id);
         const settledDecision = typeof d?.decision === "string" ? d.decision : undefined;
+        markTaskResolvedByTaskId(task.task_id, settledDecision);
         const settledBy = typeof d?.acted_by === "string" ? d.acted_by : undefined;
         const base =
           typeof d?.message === "string" ? d.message : "This task was already resolved.";
@@ -314,5 +314,12 @@ export function useTaskAct(task: ApprovalTaskPayload) {
   };
 
 
-  return { acting, done, reason, setReason, refusal, corrected, decl, declared, contradiction, verbs, needsReason, act };
+  /**
+   * DECIDED BEFORE THIS CARD WAS MOUNTED. `done` is this mount's own press; a card opened again from the answers
+   * list is a new mount with no `done`, on a task whose state already says it is settled. Without this the verbs
+   * came back, and a second press would post a second decision on a settled task (2026-12-01). Unstated is open.
+   */
+  const settled = task.task_state !== undefined && task.task_state !== "pending";
+
+  return { acting, done, settled, reason, setReason, refusal, corrected, decl, declared, contradiction, verbs, needsReason, act };
 }

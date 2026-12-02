@@ -1,4 +1,5 @@
 import { Fragment } from "react";
+import { taskStateWord } from "@/lib/taskDeclaration";
 import type { TaskRef } from "@/api/types";
 import { taskKindTitle } from "@/lib/taskKindRegistry";
 import { useTaskKindStore } from "@/store/useTaskKindStore";
@@ -55,7 +56,7 @@ export function WorkflowLens({ taskRef }: { taskRef: TaskRef }) {
   const nodes: Array<{ label: string; state: NodeState }> = [
     { label: "Created", state: "done" },
     { label: actionLabel, state: pending ? "current" : "done" },
-    { label: pending ? "Resolved" : taskRef.task_state, state: pending ? "future" : "current" },
+    { label: pending ? "Resolved" : taskStateWord(taskRef.task_state, taskRef.decision), state: pending ? "future" : "current" },
   ];
 
   return (

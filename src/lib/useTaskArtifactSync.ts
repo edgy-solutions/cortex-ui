@@ -7,11 +7,13 @@
  * across a task-state update, and drops a task-artifact when its task leaves.
  *
  * Mount once (App). Pending and resolved tasks both map; state lives on
- * `task_ref.task_state` (pending-is-a-state), so a resolved task settles into
- * the timeline as history at its chronological position rather than vanishing.
+ * `task_ref.task_state` (pending-is-a-state). A task this viewer decides stays in
+ * the timeline at its chronological position FOR THIS PAGE'S LIFE ONLY. Tasks are
+ * read from `GET /me/queue`, which lists open tasks (since 4000d92), so a reload
+ * drops a decided one. No served read lists decided tasks; that is asked of Lane 1.
  */
 import { useEffect, useRef } from "react";
-import { useHumanTaskStore } from "@/store/useHumanTaskStore";
+import { useHumanTaskStore, type HumanTask } from "@/store/useHumanTaskStore";
 import { useCanvasStore } from "@/store/useCanvasStore";
 import { taskArchetype, taskToArtifact, TASK_ARTIFACT_PREFIX } from "@/lib/taskArtifact";
 import { useTaskKindStore } from "@/store/useTaskKindStore";
@@ -60,16 +62,26 @@ export function useTaskArtifactSync(): void {
   }, [currentId, byKind]);
 }
 
+const STATUS_WORDS: ReadonlySet<string> = new Set(["approved", "rejected", "acknowledged", "redriven", "expired"]);
+
 /**
- * Settle a task once its review/approval is submitted (via the sealed /act path,
- * inside GroupedReviewTable / ApprovalTaskCard). Marks the matching task
- * `approved` in the store — the reconciler then re-styles its timeline row as
- * resolved history (it stays at its chronological spot; pending-is-a-state).
+ * Settle a task once a decision on it is accepted (`useTaskAct`, TriageTaskCard, GroupedReviewTable), or a
+ * 409 says it was already settled. `decision` is the verb the server accepted, or on a 409 the settled row's
+ * own `decision`. It is what the state word draws (`taskStateWord`), so the timeline, the HUD and a card
+ * opened again say what was decided, not a word cortex picked.
+ *
+ * `status` only has to stop being `pending`: that is the one value anything branches on. It is the decision
+ * itself where the decision is one of the store's statuses (a triage task now settles `acknowledged` or
+ * `redriven`, not `approved`). A declared verb outside that list (a maintenance disposition's
+ * `replace_after_resupply`) keeps `approved` as the closed marker, and is not drawn while `decision` is held.
+ *
+ * The row stays in the timeline for this page's life only; see the header.
  */
-export function markTaskResolvedByTaskId(taskId: string): void {
+export function markTaskResolvedByTaskId(taskId: string, decision?: string): void {
   const store = useHumanTaskStore.getState();
   const task = store.tasks.find((t) => t.taskId === taskId);
   if (task && task.status === "pending") {
-    store.upsertTask({ ...task, status: "approved" });
+    const status = decision !== undefined && STATUS_WORDS.has(decision) ? (decision as HumanTask["status"]) : "approved";
+    store.upsertTask({ ...task, status, ...(decision ? { decision } : {}) });
   }
 }

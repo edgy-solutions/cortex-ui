@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { taskStateWord } from "@/lib/taskDeclaration";
 import type { TaskState } from "@/api/types";
 import { AlertTriangle, CheckCircle2, RotateCw } from "lucide-react";
 import { toast } from "sonner";
@@ -44,6 +45,8 @@ export interface TriageTaskPayload {
    * `src/api/taskState.test.ts`, not by reading — which is the point of having it.
    */
   task_state?: TaskState;
+  /** The decision that settled it, when this page holds one (`HumanTask.decision`). */
+  decision?: string;
   title: string;
   summary: string;
   audience: string;
@@ -62,6 +65,8 @@ export interface TriageTaskPayload {
 export function TriageTaskCard({ task }: { task: TriageTaskPayload }) {
   const [acting, setActing] = useState(false);
   const [done, setDone] = useState<null | "acknowledged" | "redriven">(null);
+  // Settled before this mount (opened again from the answers list): no verb is offered. See `useTaskAct`.
+  const settled = task.task_state !== undefined && task.task_state !== "pending";
   const [reason, setReason] = useState("");
   const [showReason, setShowReason] = useState(false);
   // The page a reviewer has opened full-size, or null. Thumbnails are for ORIENTATION —
@@ -93,7 +98,7 @@ export function TriageTaskCard({ task }: { task: TriageTaskPayload }) {
     try {
       await actOnHumanTask(task.task_id, decision, reason.trim());
       setDone(decision);
-      markTaskResolvedByTaskId(task.task_id);
+      markTaskResolvedByTaskId(task.task_id, decision);
       toast.success(
         decision === "acknowledged" ? "Acknowledged" : "Re-drive requested — re-extraction will re-fire the review"
       );
@@ -196,7 +201,7 @@ export function TriageTaskCard({ task }: { task: TriageTaskPayload }) {
                 : "text-amber-300 border-amber-500/40 bg-amber-500/10"
             }`}
           >
-            {done ?? task.task_state ?? "pending"}
+            {done ?? taskStateWord(task.task_state, task.decision)}
           </span>
         </div>
         <p className="text-[10px] text-amber-400/70 uppercase tracking-[0.2em] font-mono font-bold">
@@ -276,6 +281,10 @@ export function TriageTaskCard({ task }: { task: TriageTaskPayload }) {
       {done ? (
         <div className="text-[11px] font-mono uppercase tracking-widest text-neon-green">
           {done === "acknowledged" ? "Acknowledged" : "Re-drive requested"}
+        </div>
+      ) : settled ? (
+        <div className="text-[11px] font-mono uppercase tracking-widest text-slate-400" role="status" data-task-settled={task.task_state}>
+          Decided: {taskStateWord(task.task_state, task.decision)}
         </div>
       ) : (
         <>

@@ -307,7 +307,7 @@ const renderComponent = (
       return (
         <GroupedReviewTable
           batch={comp.batch}
-          onResolved={() => markTaskResolvedByTaskId(comp.batch.batch_id)}
+          onResolved={(r) => markTaskResolvedByTaskId(comp.batch.batch_id, r.decision)}
           maxPreviewRows={previewRows}
         />
       );

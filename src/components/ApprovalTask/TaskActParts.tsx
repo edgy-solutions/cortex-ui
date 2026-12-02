@@ -1,6 +1,6 @@
 import type { ApprovalTaskPayload } from "./ApprovalTaskCard";
 import type { TaskAct } from "./useTaskAct";
-import { NO_DECLARATION_SERVED, verbLabel } from "@/lib/taskDeclaration";
+import { NO_DECLARATION_SERVED, taskStateWord, verbLabel } from "@/lib/taskDeclaration";
 import { PolicyRefusalNotice } from "@/components/access/PolicyRefusalNotice";
 
 /**
@@ -16,15 +16,23 @@ function noDeclaration(a: TaskAct): boolean {
 
 /** True when the card must draw `TaskActBlocked` instead of its verbs. */
 export function isActBlocked(a: TaskAct): boolean {
-  return Boolean(a.contradiction) || (a.declared && Boolean(a.decl) && a.decl!.accepts.length === 0) || !a.declared || Boolean(a.done) || noDeclaration(a);
+  return a.settled || Boolean(a.contradiction) || (a.declared && Boolean(a.decl) && a.decl!.accepts.length === 0) || !a.declared || Boolean(a.done) || noDeclaration(a);
 }
 
-/** The four states in which no verb is offered: contradiction, declared-no-verbs, undeclared, done. */
+/** The states in which no verb is offered: settled before this mount, contradiction, declared-no-verbs, undeclared, done. */
 export function TaskActBlocked({ task, a }: { task: ApprovalTaskPayload; a: TaskAct }) {
-  const { contradiction, declared, decl, done } = a;
+  const { contradiction, declared, decl, done, settled } = a;
   return (
     <>
-      {contradiction ? (
+      {settled && !done ? (
+        /*
+         * SETTLED BEFORE THIS CARD WAS OPENED, and it takes precedence over every arm below: none of them offers a
+         * verb either, and what the reader needs is what was decided. Names the decision when this page holds it.
+         */
+        <div className="text-[11px] font-mono uppercase tracking-widest text-slate-400" role="status" data-task-settled={task.task_state}>
+          Decided: {taskStateWord(task.task_state, task.decision)}
+        </div>
+      ) : contradiction ? (
         /*
          * THE AUDIENCE AND THE KIND DISAGREE, AND THE MENU CONFIRMS THE AUDIENCE SIDE IS A REAL
          * SPECIES. Takes precedence over every other state below — the declared-no-verbs block,

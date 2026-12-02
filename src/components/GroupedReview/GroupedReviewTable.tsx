@@ -15,6 +15,7 @@
  */
 import { scrollWithinPane } from "@/lib/scrollWithinPane";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { useHumanTaskStore } from "@/store/useHumanTaskStore";
 import { motion } from "framer-motion";
 import { PackageX, AlertTriangle, CheckCircle2, Undo2, ShieldAlert, Trash2, Pencil, Plus } from "lucide-react";
 import { toast } from "sonner";
@@ -117,7 +118,7 @@ export function GroupedReviewTable({
   maxPreviewRows,
 }: {
   batch: ReviewBatch;
-  onResolved?: (result: { items_resolved: number }) => void;
+  onResolved?: (result: { items_resolved: number; decision: "approved" | "rejected" }) => void;
   // Overview-zoom preview cap (declared by the citizen shell for the "dense" tier).
   // Renders the first N rows + a "⌄ K more" affordance so a long list scales by
   // width (readable) instead of by height, and the footer stays above the fold.
@@ -149,7 +150,11 @@ export function GroupedReviewTable({
     () => reviewDraftCache.get(batch.batch_id)?.correctedEvidence ?? {}
   );
   const [submitting, setSubmitting] = useState(false);
-  const [resolved, setResolved] = useState(false);
+  const [resolvedHere, setResolved] = useState(false);
+  // SETTLED BEFORE THIS MOUNT: the table opened again from the answers list is a new mount, so `resolvedHere` is
+  // false on a batch this page already resolved (`markTaskResolvedByTaskId(batch_id)`). Read from the store.
+  const settledInStore = useHumanTaskStore((s) => s.tasks.some((t) => t.taskId === batch.batch_id && t.status !== "pending"));
+  const resolved = resolvedHere || settledInStore;
   // transient UI (not drafted): the add input, the inline correct editor, the reject panel
   const [addOpen, setAddOpen] = useState(false);
   const [addValue, setAddValue] = useState("");
@@ -390,7 +395,7 @@ export function GroupedReviewTable({
           ? `Resolved ${count} parts — dispatched`
           : `Resolved ${count} parts`
       );
-      onResolved?.({ items_resolved: count });
+      onResolved?.({ items_resolved: count, decision: "approved" });
     } catch (err) {
       const resp = (err as { response?: { status?: number; data?: { detail?: Record<string, unknown> } } })?.response;
       const status = resp?.status;
@@ -449,7 +454,7 @@ export function GroupedReviewTable({
       setResolved(true);
       setRejectOpen(false);
       toast.success(`Rejected — ${reason.label}`);
-      onResolved?.({ items_resolved: 0 });
+      onResolved?.({ items_resolved: 0, decision: "rejected" });
     } catch (err) {
       const status = (err as { response?: { status?: number } })?.response?.status;
       if (status === 403) toast.error("Not authorized to reject this batch");

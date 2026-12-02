@@ -2,7 +2,7 @@ import { SIGN_IN_LINE } from "@/auth/authGate";
 import { CheckCircle2, XCircle, ClipboardCheck } from "lucide-react";
 import type { TaskState } from "@/api/types";
 import { formatRequestedBy } from "@/lib/requestedBy";
-import { verbLabel } from "@/lib/taskDeclaration";
+import { taskStateWord, verbLabel } from "@/lib/taskDeclaration";
 import { documentReviewIngestId } from "@/lib/documents";
 import { useTaskAct } from "./useTaskAct";
 import { isActBlocked, TaskActBlocked, TaskActNotices } from "./TaskActParts";
@@ -75,6 +75,8 @@ export interface ApprovalTaskPayload {
    * `TaskRef` — one fact, two declarations, and the narrow one governing this surface.
    */
   task_state?: TaskState;
+  /** The decision that settled it, when this page holds one (`HumanTask.decision`). */
+  decision?: string;
   title: string;
   summary: string;
   audience: string;
@@ -256,7 +258,7 @@ function GenericApprovalTaskCard({ task }: { task: ApprovalTaskPayload }) {
             }`}
           >
             {/* NOT THE BARE VERB when the workflow did not resume — see `act()`. */}
-            {done ? (done.resumed ? verbLabel(done.decision) : "Recorded") : (task.task_state ?? "pending")}
+            {done ? (done.resumed ? verbLabel(done.decision) : "Recorded") : taskStateWord(task.task_state, task.decision)}
           </span>
         </div>
         <p className="text-[10px] text-cyan-400/70 uppercase tracking-[0.2em] font-mono font-bold">
