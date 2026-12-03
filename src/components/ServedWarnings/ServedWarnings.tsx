@@ -44,16 +44,19 @@ export function ServedWarnings({ read }: { read: WarningsRead | null }) {
           <ul className="flex flex-col gap-3">
             {warnings.map((w, i) => (
               <li key={i} className="border-l-4 border-red-500 pl-3" data-served-warning>
-                {w.label !== null && (
-                  <p className="text-xs font-semibold text-red-200" data-warning-label>
-                    {w.label}
-                  </p>
-                )}
+                {/* The label is the warning's place in its OWN module, so two modules can each have a
+                    "warning 1". The module is on the same line, or the two read as one warning repeated. */}
+                <p className="break-words text-xs text-red-200" data-warning-heading>
+                  {w.label !== null && (
+                    <>
+                      <span className="font-semibold" data-warning-label>{w.label}</span>
+                      {", "}
+                    </>
+                  )}
+                  <span className="break-all font-mono" data-warning-source>{w.dmc ?? "source module not stated"}</span>
+                </p>
                 <p className="whitespace-pre-wrap break-words text-base font-semibold leading-snug text-white" data-warning-text>
                   {w.text}
-                </p>
-                <p className="break-all font-mono text-[11px] text-red-200" data-warning-source>
-                  {w.dmc ?? "source module not stated"}
                 </p>
                 {w.on.length < choices && (
                   <p className="text-xs text-red-200" data-warning-on>
