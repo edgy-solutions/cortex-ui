@@ -30,6 +30,7 @@ function taskArtifactContentEqual(a: Artifact, b: Artifact): boolean {
   if (!ra || !rb) return ra === rb;
   return (
     ra.task_state === rb.task_state &&
+    ra.decision === rb.decision &&
     ra.kind === rb.kind &&
     ra.audience === rb.audience &&
     ra.requestedBy === rb.requestedBy &&

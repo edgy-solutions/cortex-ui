@@ -933,6 +933,9 @@ export interface TaskRef {
    *  a triage task ends acknowledged/redriven, never approved/rejected — the server refuses
    *  those verbs on it (422). Only `pending` is load-bearing for filtering. */
   task_state: TaskState;
+  /** The decision that settled it, when this page holds one (`HumanTask.decision`). Drawn in place of
+   *  `task_state` by `taskStateWord`; absent on an open task and after a reload. */
+  decision?: string;
   audience: string;
   requestedBy: string;
   subjectRef: string | null;

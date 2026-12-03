@@ -1,4 +1,5 @@
 import { useRef } from "react";
+import { taskStateWord } from "@/lib/taskDeclaration";
 import { AskedSection } from "@/components/elicitation/AskedSection";
 import { AttemptFailed } from "./AttemptFailed";
 import { GitBranch, GripVertical, X } from "lucide-react";
@@ -403,7 +404,7 @@ export function StageCard({
           )}
           {task ? (
             <span className="ml-auto text-[9px] font-mono uppercase tracking-wider text-slate-500">
-              {taskPending ? "pending" : task.task_state}
+              {taskStateWord(task.task_state, task.decision)}
             </span>
           ) : custom ? (
             /* ADR-0042 §4: the card displays the as-of of the evaluation it is showing. */
@@ -530,7 +531,7 @@ export function StageCard({
                       (taskToArtifact: it is what makes the card display), so reading it here put
                       "complete · 24h ago" under a PENDING header on every task card (Chris's
                       liaison screenshot, 10-28). The state lives on `task_ref.task_state`. */}
-                  {task ? `${task.task_state} · ` : artifact.status ? `${artifact.status} · ` : ""}
+                  {task ? `${taskStateWord(task.task_state, task.decision)} · ` : artifact.status ? `${artifact.status} · ` : ""}
                   {tileAge(artifact.created_at)}
                 </span>
               )}
@@ -699,7 +700,7 @@ export function StageCard({
           )}
           {task ? (
             <span className="ml-auto text-[9px] font-mono uppercase tracking-wider text-slate-500">
-              {taskPending ? "pending" : task.task_state}
+              {taskStateWord(task.task_state, task.decision)}
             </span>
           ) : custom ? (
             /* ADR-0042 §4: the card displays the as-of of the evaluation it is showing. */

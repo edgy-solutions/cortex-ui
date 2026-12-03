@@ -23,6 +23,12 @@ export interface HumanTask {
   // coerced them would record a decision the task cannot represent. Only `pending` is
   // load-bearing for queue filtering, so the terminal vocabulary widens safely.
   status: "pending" | "approved" | "rejected" | "acknowledged" | "redriven" | "expired";
+  /**
+   * THE VERB THE SERVER ACCEPTED, held by this page only. Written by `markTaskResolvedByTaskId` when
+   * this viewer's act lands, or when a 409 names the settled row's decision. No served read carries
+   * it (`/me/queue` lists open tasks only), so a reload loses it with the row.
+   */
+  decision?: string;
   title: string;
   summary: string;
   requestedBy: string;

@@ -4,7 +4,7 @@ import { Fragment, useContext, useEffect, useMemo, useRef, useState, type Keyboa
 import { CheckCircle2, XCircle, FileSearch } from "lucide-react";
 import { formatRequestedBy } from "@/lib/requestedBy";
 import { attestationHold, useViewerAuthzId } from "@/lib/dropperHold";
-import { verbLabel } from "@/lib/taskDeclaration";
+import { taskStateWord, verbLabel } from "@/lib/taskDeclaration";
 import { buildHeaderEdits, buildRowEdits, isPromotionRowEditsEnabled, type RowEditDraft } from "@/lib/reviewRowEdits";
 import type { HeaderEdit } from "@/api/client";
 import { DISPOSITIONS, presentDisposition } from "@/lib/dispositions";
@@ -730,7 +730,7 @@ export function PromotionReviewCard({ task, ingestId }: { task: ApprovalTaskPayl
             {headerValue("notice_id", review.notice_id ?? "Document promotion")}
           </h3>
           <span className="text-[9px] font-mono uppercase tracking-widest text-slate-400" data-review-state>
-            {a.done ? (a.done.resumed ? verbLabel(a.done.decision) : "recorded") : (task.task_state ?? "pending")}
+            {a.done ? (a.done.resumed ? verbLabel(a.done.decision) : "recorded") : taskStateWord(task.task_state, task.decision)}
           </span>
         </div>
         <p className="text-[11px] font-mono text-slate-300" data-review-topline>
