@@ -13,6 +13,7 @@ import { render, cleanup } from "@testing-library/react";
 import type { TaskState } from "@/api/types";
 import type { HumanTask } from "@/store/useHumanTaskStore";
 import { taskToArtifact } from "@/lib/taskArtifact";
+import { taskStateWord } from "@/lib/taskDeclaration";
 
 vi.mock("@/components/elicitation/AskedSection", () => ({ AskedSection: () => null }));
 vi.mock("./AnswerBody", () => ({ AnswerBody: () => <div data-testid="answer-body" /> }));
@@ -48,8 +49,8 @@ const humanTask = (status: TaskState): HumanTask => ({
   createdAt: Date.now() - 24 * 3_600_000,
 });
 
-const metaOf = (status: TaskState): string => {
-  const a = taskToArtifact(humanTask(status));
+const metaOf = (status: TaskState, decision?: string): string => {
+  const a = taskToArtifact({ ...humanTask(status), decision });
   render(<StageCard artifact={a} focused={false} onClick={() => {}} onDoubleClick={() => {}} style={{}} />);
   const meta = document.querySelector('[data-testid="stage-tile-meta"]');
   // The meta line is the subject; a card that drew none would pass every "not complete" arm.
@@ -67,6 +68,12 @@ describe("a canvas task card shows the task's state, not the answer's", () => {
     expect(meta).toContain("pending · ");
     expect(meta).toContain("24h ago");
     expect(meta).not.toContain("complete");
+  });
+
+  it("a decided task names the decision made, not the stored state", () => {
+    const meta = metaOf("approved", "replace_now");
+    expect(meta.startsWith(`${taskStateWord("approved", "replace_now")} · `)).toBe(true);
+    expect(meta).not.toContain("approved");
   });
 
   it("every task state reads as itself, and none reads complete", () => {

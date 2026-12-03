@@ -623,7 +623,9 @@ describe("the engine's own account of the failure", () => {
       render(<AttemptFailed artifact={withCause(NO_CAUSE)} />);
       expect($("[data-failure-no-cause]")?.textContent).toBe("The server recorded no cause for this failure.");
       expect($("[data-engine-failure]")).toBeNull();
-      expect(document.body.textContent).not.toMatch(/NoCauseRecorded|did not answer|no trace/i);
+      // One line for one fact: the missing cause is said, and the missing trace is not said beside it.
+      expect($("[data-failure-untraced]"), "untraced beside no-cause").toBeNull();
+      expect(document.body.textContent).not.toMatch(/NoCauseRecorded|did not answer/i);
     });
 
     it("the stream said why: its message, cause, step and trace id, and no 'no cause' line", () => {
@@ -633,6 +635,7 @@ describe("the engine's own account of the failure", () => {
         "The answer stopped making progress. — answer_run_stalledstep compose · trace t-1",
       );
       expect($("[data-failure-no-cause]")).toBeNull();
+      expect($("[data-failure-untraced]"), "untraced beside the stream's cause").toBeNull();
       expect(document.body.textContent).not.toMatch(/NoCauseRecorded/);
     });
 
