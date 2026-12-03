@@ -511,6 +511,8 @@ export function parseSSE(eventType: string, dataStr: string): StreamEvent | null
           elapsed_ms: elapsed,
           expected_ms: num(parsed.expected_ms),
           deadline_ms: num(parsed.deadline_ms),
+          // Null says no stall bound applies, so an absent or unreadable one must not become null.
+          ...((parsed.stall_ms === null || num(parsed.stall_ms) !== null) && { stall_ms: parsed.stall_ms }),
         };
       }
       case "route_decision": {

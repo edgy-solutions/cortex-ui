@@ -182,7 +182,7 @@ export function useLiveStages(): LiveStageInfo {
   const timing = useMemo(
     () =>
       active
-        ? timingLine(elapsedMs, { expectedMs: served?.expectedMs, deadlineMs: served?.deadlineMs })
+        ? timingLine(elapsedMs, served)
         : ({ state: "normal" } as const),
     [active, elapsedMs, served],
   );

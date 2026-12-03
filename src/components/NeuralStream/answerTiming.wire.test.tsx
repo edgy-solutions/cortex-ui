@@ -138,6 +138,14 @@ describe("parseSSE reads #595's answer_timing as sent", () => {
     });
   });
 
+  it("stall_ms (#650): a number and a null are kept, and an absent or unreadable one stays absent", () => {
+    const read = (s: string) => parseSSE("answer_timing", `{"run_id": "r", "elapsed_ms": 5${s}}`);
+    expect(read(', "stall_ms": 300000')).toHaveProperty("stall_ms", 300000);
+    expect(read(', "stall_ms": null')).toHaveProperty("stall_ms", null);
+    expect(read("")).not.toHaveProperty("stall_ms");
+    expect(read(', "stall_ms": "300000"')).not.toHaveProperty("stall_ms");
+  });
+
   it("an event with no elapsed time is dropped rather than read as 0:00", () => {
     expect(parseSSE("answer_timing", '{"run_id": "r", "expected_ms": 42000}')).toBeNull();
   });
@@ -169,6 +177,25 @@ describe("the run path: waiting after understanding, then the timing judges the 
     );
     // The stage and the clock are still drawn above it.
     expect(q(c, "[data-live-elapsed]")).toBe("· 1:24");
+  });
+});
+
+// #650 at 643c855d adds one key to the same event; composed onto #595's text until a capture is served.
+describe("the stall bound reaches the strip", () => {
+  const withStall = (v: string) =>
+    FIXTURE.sse.run_path.replace(/("deadline_ms": [0-9]+)/, (d) => `${d}, "stall_ms": ${v}`);
+
+  it.each([
+    ["300000", "The server stops waiting at 15:01 at the latest, or sooner if nothing moves for 5:00."],
+    ["null", "The server stops waiting at 15:01 at the latest."],
+  ])("stall_ms %s", async (v, sentence) => {
+    expect(withStall(v)).not.toBe(FIXTURE.sse.run_path);
+    const c = await startTurn();
+    feed(withStall(v));
+    tick(85_000);
+    expect(q(c, '[data-live-timing="stalled"]')).toBe(
+      `Still working after 1:26. Answers usually finish in under 0:50, so this one may be stuck. ${sentence}`,
+    );
   });
 });
 
