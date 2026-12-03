@@ -82,6 +82,8 @@ export interface AnswerTimingReceived {
   elapsedMs: number;
   expectedMs: number | null;
   deadlineMs: number | null;
+  /** Null: no stall bound applies. Absent: not served. */
+  stallMs?: number | null;
   /** Client clock (Date.now()) when the event arrived. */
   receivedAt: number;
 }

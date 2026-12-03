@@ -403,12 +403,16 @@ export type StreamEvent =
        *  #595). Sent once after the run is launched, and again whenever the deadline moves (queue
        *  admission, resume after a pause). All three times are ms on the server's clock, from the
        *  answer's birth. `expected_ms` is the p90 of the caller's recorded complete answers, null
-       *  when too few are recorded; `deadline_ms` is null when there is no ceiling. */
+       *  when too few are recorded; `deadline_ms` is null when there is no ceiling.
+       *
+       *  `stall_ms` (iagent #650) is a DURATION, not a time from birth: the ms without movement after
+       *  which the run is ended. Null: no such bound applies. Absent: the server does not say. */
       type: "answer_timing";
       run_id: string;
       elapsed_ms: number;
       expected_ms: number | null;
       deadline_ms: number | null;
+      stall_ms?: number | null;
     }
   | { type: "route_decision"; decision: RouteDecision }
   | { type: "sources"; sources: Source[]; provenance_floor?: ProvenanceFloor | null }

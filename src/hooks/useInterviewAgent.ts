@@ -334,6 +334,7 @@ export function useInterviewAgent() {
               elapsedMs: event.elapsed_ms,
               expectedMs: event.expected_ms,
               deadlineMs: event.deadline_ms,
+              stallMs: event.stall_ms,
               receivedAt: Date.now(),
             },
           });

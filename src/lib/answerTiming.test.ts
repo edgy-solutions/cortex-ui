@@ -60,6 +60,26 @@ describe("2E and over: the stalled line", () => {
   });
 });
 
+describe("the stall bound (#650): said with its number only when served", () => {
+  const said = (t: { deadlineMs?: number | null; stallMs?: number | null }) =>
+    (timingLine(303_000, { expectedMs: E, ...t }) as { deadline: string | null }).deadline;
+
+  it("served with a deadline: both limits", () => {
+    expect(said({ deadlineMs: D, stallMs: 300_000 })).toBe(
+      "The server stops waiting at 15:00 at the latest, or sooner if nothing moves for 5:00.",
+    );
+  });
+
+  it("null: no bound applies, so none is mentioned", () => {
+    expect(said({ deadlineMs: D, stallMs: null })).toBe("The server stops waiting at 15:00 at the latest.");
+    expect(said({ deadlineMs: null, stallMs: null })).toBeNull();
+  });
+
+  it("served with no deadline: the bound alone", () => {
+    expect(said({ deadlineMs: null, stallMs: 300_000 })).toBe("The server stops waiting if nothing moves for 5:00.");
+  });
+});
+
 describe("usually under rounds E UP to the next 10 s", () => {
   it("never promises sooner than the producer measured", () => {
     expect(usuallyUnder(103_000)).toBe("1:50");
