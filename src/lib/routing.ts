@@ -457,7 +457,7 @@ export function readFailureCause(routing: unknown): FailureCause | null {
  *                 instead of nothing. Nothing failed downstream; the pipeline lost the thread,
  *                 and the repair is in the pipeline rather than in any engine.
  */
-export type EngineFailureKind = "answered" | "no_response" | "no_outcome";
+export type EngineFailureKind = "answered" | "no_response" | "no_outcome" | "no_cause";
 
 export interface EngineFailure {
   kind: EngineFailureKind;
@@ -474,6 +474,12 @@ export interface EngineFailure {
 
 /** `NoOutcomeRecorded` is the boundary's marker, not an engine's exception. */
 const NO_OUTCOME = "NoOutcomeRecorded";
+/**
+ * The BFF's marker for "this turn failed and nothing recorded why" (`gateway.py`, "not a claim that the
+ * engine failed"). It is the ABSENCE of a cause, so it is never drawn as one (architect, 2026-12-02: never
+ * "NoCauseRecorded" to a person), and never as "the engine did not answer".
+ */
+const NO_CAUSE = "NoCauseRecorded";
 
 /**
  * The endpoint's path, which is the actionable half of a URL on a card-width line.
@@ -506,6 +512,7 @@ export function readEngineFailure(resolvedIntent: unknown): EngineFailure | null
   const endpoint = endpointPath(typeof c.endpoint === "string" ? c.endpoint.trim() : "");
   const requestBody = "request_body" in c ? c.request_body : undefined;
 
+  if (exception === NO_CAUSE) return { kind: "no_cause", exception: "", message: "", endpoint: "" };
   if (exception === NO_OUTCOME) {
     return { kind: "no_outcome", exception, message, endpoint, requestBody };
   }

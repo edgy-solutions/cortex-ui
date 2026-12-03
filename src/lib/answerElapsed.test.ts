@@ -63,7 +63,7 @@ describe("the work is summed across the chain", () => {
     expect(e.artifacts).toBe(2);
     expect(e.measured).toBe(2);
     // The ask is a plain artifact here (no ELICITATION), so it is a prior answer: own time only (chain of 2).
-    expect(line(answerFooter(e))).toBe("this answer 4.4s · chain total 12s · artifacts 2");
+    expect(line(answerFooter(e))).toBe("this answer 4.4s · total of this and 1 earlier card 12s · artifacts 2");
   });
 
   it("a single-artifact answer shows only its own time; no total group", () => {
@@ -78,7 +78,7 @@ describe("the work is summed across the chain", () => {
     const e = answerElapsed(rows[2], lookup(rows));
     expect(e.ms).toBe(6000);
     expect(e.artifacts).toBe(3);
-    expect(line(answerFooter(e))).toBe("this answer 3.0s · chain total 6.0s · artifacts 3");
+    expect(line(answerFooter(e))).toBe("this answer 3.0s · total of this and 2 earlier cards 6.0s · artifacts 3");
   });
 
   it("does NOT count the time the person spent deciding", () => {
@@ -103,7 +103,7 @@ describe("a partial sum is never presented as a total", () => {
     expect(e.ms).toBe(4400);
     expect(e.measured).toBe(1);
     expect(e.artifacts).toBe(2);
-    expect(line(answerFooter(e))).toBe("this answer 4.4s · chain total 4.4s (1 of 2 measured) · artifacts 2");
+    expect(line(answerFooter(e))).toBe("this answer 4.4s · total of this and 1 earlier card 4.4s (1 of 2 measured) · artifacts 2");
   });
 
   it("draws NO work when nothing was measured, and still counts the artifacts", () => {
@@ -134,7 +134,7 @@ describe("a partial sum is never presented as a total", () => {
     const answer = art("ans-1", 4400, "ask-1");
     const e = answerElapsed(answer, lookup([ask, answer]));
     expect(e.measured).toBe(2);
-    expect(line(answerFooter(e))).toBe("this answer 4.4s · chain total 4.4s · artifacts 2");
+    expect(line(answerFooter(e))).toBe("this answer 4.4s · total of this and 1 earlier card 4.4s · artifacts 2");
   });
 });
 
@@ -226,7 +226,7 @@ describe("wall clock and hops are the server's, drawn only when served", () => {
   it("served: each is its own labelled number, in the order this answer, wall clock, hops, then the total group", () => {
     const f = answerFooter(two(), { wallClockMs: 455_000, hops: 4 });
     expect(f.map((n) => n.key)).toEqual(["this", "wall-clock", "hops", "chain-total", "artifacts"]);
-    expect(line(f)).toBe("this answer 4.4s · wall clock 7m 35s · hops 4 · chain total 12s · artifacts 2");
+    expect(line(f)).toBe("this answer 4.4s · wall clock 7m 35s · hops 4 · total of this and 1 earlier card 12s · artifacts 2");
   });
 
   it("each served value stands alone: one served, the other absent", () => {
@@ -235,7 +235,7 @@ describe("wall clock and hops are the server's, drawn only when served", () => {
   });
 
   it("ZERO hops is a served count and is drawn", () => {
-    expect(line(answerFooter(two(), { wallClockMs: null, hops: 0 }))).toBe("this answer 4.4s · hops 0 · chain total 12s · artifacts 2");
+    expect(line(answerFooter(two(), { wallClockMs: null, hops: 0 }))).toBe("this answer 4.4s · hops 0 · total of this and 1 earlier card 12s · artifacts 2");
   });
 
   it("a served value that is not a usable number is dropped like an absent one", () => {

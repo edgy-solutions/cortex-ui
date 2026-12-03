@@ -10,7 +10,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { ListChecks } from "lucide-react";
 import { fetchAskableMeasures } from "@/api/client";
-import { askablePick, groupRows, matchesSearch, type AskableRead, type AskableRow } from "@/lib/askableMeasures";
+import { askablePick, groupRows, invalidText, isReadFailure, matchesSearch, type AskableRead, type AskableRow } from "@/lib/askableMeasures";
 import { deepLinkPath } from "@/lib/deepLink";
 import { resolveSendCell, type SendCell } from "@/lib/sendReadiness";
 import { usePersonaStore } from "@/store/usePersonaStore";
@@ -112,20 +112,17 @@ function PanelBody({
   );
   if (q.isPending) return msg("loading", "Loading…");
   const d = q.data ?? null;
-  if (q.isError || d === null) {
-    return msg(
-      "unreachable",
-      "Can't load what you can ask.",
-      <button
-        type="button"
-        data-askable-retry
-        onClick={() => void q.refetch()}
-        className="ml-2 text-neon-cyan hover:underline"
-      >
-        Retry
-      </button>,
-    );
-  }
+  const retry = (
+    <button
+      type="button"
+      data-askable-retry
+      onClick={() => void q.refetch()}
+      className="ml-2 text-neon-cyan hover:underline"
+    >
+      Retry
+    </button>
+  );
+  if (q.isError || d === null) return msg("unreachable", "Can't load what you can ask.", retry);
   if (d.kind === "unreadable") return msg("unreadable", "The list came back in a shape cortex can't read.");
   // A refusal the server SAID: its words, never an empty list.
   if (d.kind === "refused") {
@@ -138,14 +135,18 @@ function PanelBody({
   const footer = d.invalid.length > 0 && (
     <ul data-askable-invalid className="mt-3 text-[11px] text-slate-500 space-y-0.5">
       {d.invalid.map((e, i) => (
-        <li key={i}>{`${e.source}: ${e.reason}`}</li>
+        <li key={i} data-askable-invalid-reason={e.reason}>
+          {invalidText(e)}
+        </li>
       ))}
     </ul>
   );
+  // `composed: false` means NOTHING was read; it never means "none" (`gateway.py`, /askable_measures): the
+  // built-in measures are listed on every deployment. So it is a read that failed, whatever `invalid` says.
   if (d.kind === "not-composed") {
     return (
       <>
-        {msg("not-composed", "No list is configured on this deployment.")}
+        {msg("not-composed", "The list of what you can ask could not be read.", retry)}
         {footer}
       </>
     );
@@ -159,7 +160,9 @@ function PanelBody({
   if (d.rows.length === 0) {
     return (
       <>
-        {msg("empty", "Nothing is declared for your access.")}
+        {d.invalid.some(isReadFailure)
+          ? msg("partly-read", "Part of the list could not be read, and the rest has nothing for your access.", retry)
+          : msg("empty", "Nothing is declared for your access.")}
         {footer}
         {unreadable}
       </>

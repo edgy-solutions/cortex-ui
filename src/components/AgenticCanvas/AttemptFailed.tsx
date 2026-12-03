@@ -1,4 +1,5 @@
 import type { Artifact } from "@/api/types";
+import { useInterviewStore } from "@/store/useInterviewStore";
 import {
   flagStanding,
   readEngineFailure,
@@ -48,6 +49,10 @@ import {
  * card, which is also what stops the two surfaces drifting apart again.
  */
 export function AttemptFailed({ artifact }: { artifact: Artifact }) {
+  // What the stream said as this turn ended. Read before the early return: it is a hook.
+  const streamed = useInterviewStore(
+    (s) => s.messages.find((m) => m.artifactId === artifact.id && m.pipelineError)?.pipelineError,
+  );
   if (artifact.status !== "failed") return null;
 
   // PARTITIONED, because the two are opposite decisions arriving under one key. A verb the
@@ -64,7 +69,12 @@ export function AttemptFailed({ artifact }: { artifact: Artifact }) {
   // WHAT CAME BACK, read ahead of what the router considered. The card used to say "no
   // eligibility trace was recorded" on these — true, and the wrong field: the trace is genuinely
   // empty when the gate PASSED and the engine then failed.
-  const engine = readEngineFailure(artifact.resolved_intent);
+  const recorded = readEngineFailure(artifact.resolved_intent);
+  // THE RECORDED CAUSE WINS. The stream's words stand in only where the artifact records none: the
+  // stalled answer of 2026-12-02 said "answer_run_stalled" on the stream and nothing on the artifact.
+  const engine = recorded?.kind === "no_cause" ? null : recorded;
+  const said = engine ? undefined : streamed;
+  const noCause = recorded?.kind === "no_cause" && !said;
 
   return (
     <div
@@ -129,6 +139,26 @@ export function AttemptFailed({ artifact }: { artifact: Artifact }) {
             </details>
           )}
         </div>
+      )}
+      {said && (
+        <div className="mt-1" data-stream-failure={said.cause ?? ""}>
+          <p className="font-mono text-[11px] text-rose-200/90">
+            <span className="text-rose-300">{said.message}</span>
+            {said.cause && <span className="text-slate-400"> — {said.cause}</span>}
+          </p>
+          {(said.failedStep || said.traceId) && (
+            <p className="mt-0.5 font-mono text-[10px] leading-snug text-slate-400">
+              {[said.failedStep && `step ${said.failedStep}`, said.traceId && `trace ${said.traceId}`]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+          )}
+        </div>
+      )}
+      {noCause && (
+        <p className="mt-1 font-mono text-[11px] text-slate-400" data-failure-no-cause>
+          The server recorded no cause for this failure.
+        </p>
       )}
       {cause && (
         /* SHOWN IN COMPACT TOO. This was previously last, dimmed, and dropped entirely when
@@ -203,7 +233,7 @@ export function AttemptFailed({ artifact }: { artifact: Artifact }) {
             </li>
           ))}
         </ul>
-      ) : flagged.length === 0 && !cause && !engine ? (
+      ) : flagged.length === 0 && !cause && !engine && !said && !noCause ? (
         /*
          * FAILED WITH NO TRACE is a different fact from failed-and-explained, and saying so is
          * what stops a reader hunting for a reason that was never recorded. The producer may

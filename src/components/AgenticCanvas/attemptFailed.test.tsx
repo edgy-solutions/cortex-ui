@@ -35,6 +35,7 @@ import {
   readFailureCause,
 } from "@/lib/routing";
 import type { Artifact } from "@/api/types";
+import { useInterviewStore } from "@/store/useInterviewStore";
 
 afterEach(cleanup);
 
@@ -556,6 +557,59 @@ describe("the engine's own account of the failure", () => {
     expect(el.getAttribute("data-failure-kind")).toBe("no_outcome");
     expect(el.textContent).toMatch(/recorded no outcome/i);
     expect(el.textContent).not.toMatch(/did not answer/i);
+  });
+
+  describe("the server's cause when one was sent, never the marker (architect, 2026-12-02)", () => {
+    /** `gateway.py`'s backstop dict, at 62b4f52c. */
+    const NO_CAUSE = {
+      exception: "NoCauseRecorded",
+      message: "the turn ended FAILED and the path that failed it recorded no cause.",
+      where: "bff",
+      route_status: "matched",
+      engine_name: null,
+      endpoint_url: null,
+    };
+    const STALLED = { message: "The answer stopped making progress.", cause: "answer_run_stalled", failedStep: "compose", traceId: "t-1" };
+    const turn = (artifactId: string, pipelineError?: typeof STALLED) =>
+      useInterviewStore.setState({
+        messages: [{ id: "m", role: "agent", content: "", timestamp: "", artifactId, pipelineError } as never],
+      });
+    afterEach(() => useInterviewStore.getState().reset());
+    const $ = (s: string) => document.querySelector(s);
+
+    it("nothing sent: says no cause was recorded, in words, and blames no engine", () => {
+      render(<AttemptFailed artifact={withCause(NO_CAUSE)} />);
+      expect($("[data-failure-no-cause]")?.textContent).toBe("The server recorded no cause for this failure.");
+      expect($("[data-engine-failure]")).toBeNull();
+      expect(document.body.textContent).not.toMatch(/NoCauseRecorded|did not answer|no trace/i);
+    });
+
+    it("the stream said why: its message, cause, step and trace id, and no 'no cause' line", () => {
+      turn(artifact().id, STALLED);
+      render(<AttemptFailed artifact={withCause(NO_CAUSE)} />);
+      expect($("[data-stream-failure]")?.textContent).toBe(
+        "The answer stopped making progress. — answer_run_stalledstep compose · trace t-1",
+      );
+      expect($("[data-failure-no-cause]")).toBeNull();
+      expect(document.body.textContent).not.toMatch(/NoCauseRecorded/);
+    });
+
+    it("the cause the artifact records wins over the stream's", () => {
+      turn(artifact().id, STALLED);
+      render(<AttemptFailed artifact={withCause(MEASURED)} />);
+      expect($("[data-engine-failure]")?.textContent).toContain("HTTPError");
+      expect($("[data-stream-failure]")).toBeNull();
+    });
+
+    it("another turn's error is not this artifact's, and an answer that did not fail draws none", () => {
+      turn("artifact-other", STALLED);
+      render(<AttemptFailed artifact={withCause(NO_CAUSE)} />);
+      expect($("[data-stream-failure]")).toBeNull();
+      cleanup();
+      turn(artifact().id, STALLED);
+      const { container } = render(<AttemptFailed artifact={withCause(NO_CAUSE, { status: "complete" })} />);
+      expect(container.textContent).toBe("");
+    });
   });
 
   it("treats an ABSENT cause as no cause — never as an empty one", () => {

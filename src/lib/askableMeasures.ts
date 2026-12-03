@@ -22,7 +22,13 @@ export type AskableRow = {
   groupLabel: string | null;
 };
 
-type Invalid = { source: string; reason: string };
+export type Invalid = { source: string; reason: string };
+
+/** The server names a failed load as `unreadable: <its exception class>`. Anything that starts so is a read that failed. */
+export const isReadFailure = (e: Invalid): boolean => /^unreadable\b/i.test(e.reason);
+
+/** The line a person reads. A failed read is said in words, never by its exception class; other reasons are verbatim. */
+export const invalidText = (e: Invalid): string => `${e.source}: ${isReadFailure(e) ? "could not be read" : e.reason}`;
 
 /**
  * The cell the list was filtered for, as SERVED (invincible-agent 87c0707c, #545): `persona` is null only

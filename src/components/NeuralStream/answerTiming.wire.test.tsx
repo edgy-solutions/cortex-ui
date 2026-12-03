@@ -165,7 +165,7 @@ describe("the run path: waiting after understanding, then the timing judges the 
     tick(42_000); // 84.05 s: past 2E
     expect(q(c, '[data-live-timing="long"]')).toBeNull();
     expect(q(c, '[data-live-timing="stalled"]')).toBe(
-      "Still working after 1:24. Answers usually finish in under 0:50, so this one may be stuck. The server stops waiting at 15:01.",
+      "Still working after 1:24. Answers usually finish in under 0:50, so this one may be stuck. The server stops waiting at 15:01 at the latest, and may stop sooner if nothing moves.",
     );
     // The stage and the clock are still drawn above it.
     expect(q(c, "[data-live-elapsed]")).toBe("· 1:24");
@@ -178,7 +178,7 @@ describe("queued then admitted: the later timing wins, because the deadline move
     feed(FIXTURE.sse.queued_then_admitted); // second timing: elapsed 122.3 s, D 1021.8 s
     expect(q(c, "[data-live-elapsed]")).toBe("· 2:02");
     expect(q(c, '[data-live-timing="stalled"]')).toBe(
-      "Still working after 2:02. Answers usually finish in under 0:50, so this one may be stuck. The server stops waiting at 17:01.",
+      "Still working after 2:02. Answers usually finish in under 0:50, so this one may be stuck. The server stops waiting at 17:01 at the latest, and may stop sooner if nothing moves.",
     );
   });
 });
@@ -224,7 +224,7 @@ describe("#595's PR body, the SSE text the architect named, verbatim", () => {
     expect(q(c, '[data-live-timing="long"]')).toBe("— longer than usual (usually under 0:50)");
     tick(42_000);
     expect(q(c, '[data-live-timing="stalled"]')).toBe(
-      "Still working after 1:24. Answers usually finish in under 0:50, so this one may be stuck. The server stops waiting at 15:00.",
+      "Still working after 1:24. Answers usually finish in under 0:50, so this one may be stuck. The server stops waiting at 15:00 at the latest, and may stop sooner if nothing moves.",
     );
   });
 
@@ -233,7 +233,7 @@ describe("#595's PR body, the SSE text the architect named, verbatim", () => {
     feed(FIXTURE.pr_body.queued_then_admitted); // second timing: elapsed 200 s, D 1 099.75 s
     expect(q(c, "[data-live-elapsed]")).toBe("· 3:20");
     expect(q(c, '[data-live-timing="stalled"]')).toBe(
-      "Still working after 3:20. Answers usually finish in under 0:50, so this one may be stuck. The server stops waiting at 18:19.",
+      "Still working after 3:20. Answers usually finish in under 0:50, so this one may be stuck. The server stops waiting at 18:19 at the latest, and may stop sooner if nothing moves.",
     );
     expect(drawn().slice(0, 3)).toEqual(["understanding", "waiting", "locating"]);
   });

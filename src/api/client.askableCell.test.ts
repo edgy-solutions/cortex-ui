@@ -122,4 +122,9 @@ describe("parseSSE — the pick's failure events, in the shape the producer emit
       });
     });
   }
+
+  it("a failed run's step and trace id survive the parse", () => {
+    const data = { message: "stalled", kind: "composing", retryable: true, cause: "answer_run_stalled", missing_domains: null, failed_step: "compose", trace_id: "t-1" };
+    expect(parseSSE("pipeline_error", JSON.stringify(data))).toMatchObject({ cause: "answer_run_stalled", failed_step: "compose", trace_id: "t-1" });
+  });
 });

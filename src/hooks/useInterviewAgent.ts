@@ -283,6 +283,15 @@ export function useInterviewAgent() {
             label: event.message,
             status: "error",
           });
+          // What the server said, kept on the turn for the failure card. Not an artifact write.
+          updateMessage(agentId, {
+            pipelineError: {
+              message: event.message,
+              cause: event.cause,
+              failedStep: event.failed_step,
+              traceId: event.trace_id,
+            },
+          });
           // Hop 3: artifact.status is an ELECTRIC-COVERED field. SSE
           // does NOT drive it post-Hop-3 — the cortex-bff Hop 1 writer
           // marks the Neo4j artifact `failed` on pipeline_error and

@@ -57,7 +57,7 @@ describe("both rows draw the footer as labelled numbers", () => {
       const row = rowOf("ans");
       expect(row, "the answer row").toBeTruthy();
       expect(row.querySelectorAll("[data-answer-footer]")).toHaveLength(1);
-      expect(numbers(row)).toEqual(["this=this answer 4.4s", "chain-total=chain total 12s", "artifacts=artifacts 2"]);
+      expect(numbers(row)).toEqual(["this=this answer 4.4s", "chain-total=total of this and 1 earlier card 12s", "artifacts=artifacts 2"]);
       expect(row.querySelector('[data-footer-group="total"] [data-footer-number="chain-total"]')).toBeTruthy();
       expect(row.textContent).not.toMatch(/\bhops?\b|wall clock/);
       expect(row.querySelector('[data-footer-number="this"]')!.getAttribute("title")).toMatch(/not a wall clock/);
@@ -90,7 +90,7 @@ describe("both rows draw the footer as labelled numbers", () => {
       expect(inGroup("answer", "ask")).toBe(true);
       expect(inGroup("total", "chain-total")).toBe(true);
       expect(row.querySelector('[data-footer-number="this"]')!.textContent).toBe(`this answer ${artifactDuration(85_000)}`);
-      expect(row.querySelector('[data-footer-number="chain-total"]')!.textContent).toBe(`chain total ${artifactDuration(186_000)}`);
+      expect(row.querySelector('[data-footer-number="chain-total"]')!.textContent).toBe(`total of this and 2 earlier cards ${artifactDuration(186_000)}`);
     });
   }
 });

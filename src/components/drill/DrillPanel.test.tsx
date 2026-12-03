@@ -7,6 +7,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { DRILL_EDGE, DRILL_SINK, FLOW_ROWS, FLOW_ROWS_NO_AS_OF, REFUSALS, drillPage, refusal } from "@/lib/drillRows.fixtures";
+import { rawFieldsOf } from "@/lib/rawFields";
 import { ARCHETYPE_PACKAGES } from "@/archetypes/registry";
 
 const { mockPost, saveBlob } = vi.hoisted(() => ({ mockPost: vi.fn(), saveBlob: vi.fn() }));
@@ -48,6 +49,39 @@ describe("drawn only where a target is served", () => {
       expect($("[data-drill-panel]")).toBeNull();
       cleanup();
     }
+  });
+
+  it("rows that can't be opened say so with the served reason, and the raw section does not repeat it", () => {
+    const c = { ...answer, archetype: "CONTRIBUTION_RANKING", rows: FLOW_ROWS_NO_AS_OF, drill_unavailable: "as_of_unavailable", limits: { max_rows: 10000 } };
+    draw(c);
+    expect(document.querySelectorAll("[data-drill-unavailable]")).toHaveLength(1);
+    expect($("[data-drill-unavailable]")?.textContent).toBe("The server says rows can't be opened here: as_of_unavailable");
+    expect($("[data-drill-panel]")).toBeNull();
+    // No target, so no download to limit: the panel does not draw `limits`, and the raw section keeps it.
+    const raw = rawFieldsOf(c);
+    expect(raw.status === "raw" && Object.keys(raw.fields)).toEqual(expect.arrayContaining(["limits"]));
+    expect(raw.status === "raw" && raw.fields).not.toHaveProperty("drill_unavailable");
+  });
+
+  it("states the served download limit beside the choice, and leaves an unreadable one raw", () => {
+    const c = { ...answer, archetype: "CONTRIBUTION_RANKING", limits: { max_rows: 10000 } };
+    draw(c);
+    expect($("[data-drill-download-limit]")?.textContent).toBe("A download holds at most 10,000 rows.");
+    const raw = rawFieldsOf(c);
+    expect(raw.status === "raw" && raw.fields).not.toHaveProperty("limits");
+    for (const limits of [{ max_rows: "10000" }, { max_rows: 0 }, { max_rows: 5, per_page: 2 }, 5, undefined]) {
+      cleanup();
+      draw({ ...c, limits });
+      expect($("[data-drill-panel]"), JSON.stringify(limits)).not.toBeNull();
+      expect($("[data-drill-download-limit]"), JSON.stringify(limits)).toBeNull();
+      const r = rawFieldsOf({ ...c, limits });
+      if (limits !== undefined) expect(r.status === "raw" && r.fields, JSON.stringify(limits)).toHaveProperty("limits");
+    }
+  });
+
+  it("a refused answer draws no reason line either", () => {
+    draw({ ...answer, rows: FLOW_ROWS_NO_AS_OF, drill_unavailable: "as_of_unavailable", refusal: { outcome: "refused", reason: "no" } });
+    expect($("[data-drill-unavailable]")).toBeNull();
   });
 
   it("a refused answer offers no rows, whatever else it carries", () => {
@@ -205,6 +239,8 @@ describe("one mount, one transport", () => {
       "components/drill/DrillRows.tsx",
       "components/registry/SemanticInterpreter.tsx",
       "lib/drillRows.ts",
+      // Reads `drillKeysDrawn` only: which keys the panel draws. It neither mounts nor fetches.
+      "lib/rawFields.ts",
     ]);
   });
 

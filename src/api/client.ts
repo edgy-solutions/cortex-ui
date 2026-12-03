@@ -495,6 +495,8 @@ export function parseSSE(eventType: string, dataStr: string): StreamEvent | null
           message: parsed.message ?? "Pipeline error",
           retryable: parsed.retryable,
           cause: parsed.cause,
+          failed_step: parsed.failed_step,
+          trace_id: parsed.trace_id,
         };
       }
       case "answer_timing": {

@@ -89,6 +89,25 @@ export function readDrillTargets(component: unknown): DrillTarget[] {
 export const readDrillUnavailable = (envelope: unknown): string | null =>
   isRec(envelope) ? text(envelope.drill_unavailable) : null;
 
+/** The most rows one download holds (`limits: {max_rows}`, #625). Null unless it is that shape and nothing more. */
+export function readDownloadLimit(envelope: unknown): number | null {
+  const l = isRec(envelope) ? envelope.limits : null;
+  if (!isRec(l) || Object.keys(l).length !== 1) return null;
+  const n = l.max_rows;
+  return typeof n === "number" && Number.isInteger(n) && n > 0 ? n : null;
+}
+
+/**
+ * The envelope keys `DrillPanel` draws for this answer, so the raw section need not draw them again. A value
+ * the panel cannot read is not listed and stays raw: hidden here means drawn there.
+ */
+export function drillKeysDrawn(component: unknown): string[] {
+  const keys: string[] = [];
+  if (readDrillUnavailable(component) !== null) keys.push("drill_unavailable");
+  if (readDownloadLimit(component) !== null && readDrillTargets(component).length > 0) keys.push("limits");
+  return keys;
+}
+
 // -- The requests ------------------------------------------------------------------
 
 /** The page's verb, under the declared `POST /finance/measure/{fn}`. */

@@ -69,8 +69,39 @@ describe("states", () => {
     mock.mockResolvedValue({ kind: "not-composed", invalid: [] });
     mount();
     open();
-    await screen.findByText("No list is configured on this deployment.");
+    await screen.findByText("The list of what you can ask could not be read.");
     expect(state()?.getAttribute("data-askable-state")).toBe("not-composed");
+  });
+  it("sandbox 0.4.94: both reads failed. Says so, with Retry, and never the error's class", async () => {
+    mock.mockResolvedValue({
+      kind: "not-composed",
+      invalid: ["measure_verbs", "measure_builtins"].map((source) => ({ source, reason: "unreadable: ExportProfileError" })),
+    });
+    mount();
+    open();
+    await screen.findByText("The list of what you can ask could not be read.");
+    expect([...document.querySelectorAll("[data-askable-invalid] li")].map((l) => l.textContent)).toEqual([
+      "measure_verbs: could not be read",
+      "measure_builtins: could not be read",
+    ]);
+    expect(document.querySelector("[data-askable-panel]")!.textContent).not.toMatch(/configured|ExportProfileError/);
+    fireEvent.click(document.querySelector("[data-askable-retry]")!);
+    await waitFor(() => expect(mock).toHaveBeenCalledTimes(2));
+  });
+  it("nothing to list while a source could not be read is not 'nothing is declared'", async () => {
+    mock.mockResolvedValue(ready([], { invalid: [{ source: "measure_verbs", reason: "unreadable: OSError" }] }));
+    mount();
+    open();
+    await screen.findByText("Part of the list could not be read, and the rest has nothing for your access.");
+    expect(state()?.getAttribute("data-askable-state")).toBe("partly-read");
+    expect(screen.queryByText("Nothing is declared for your access.")).toBeNull();
+  });
+  it("an empty list whose only note is not a failed read is still empty", async () => {
+    mock.mockResolvedValue(ready([], { invalid: [{ source: "measure_verbs", reason: "ambiguous: v" }] }));
+    mount();
+    open();
+    await screen.findByText("Nothing is declared for your access.");
+    expect(document.querySelector("[data-askable-invalid]")?.textContent).toBe("measure_verbs: ambiguous: v");
   });
   it("empty", async () => {
     mock.mockResolvedValue(ready([]));
@@ -170,7 +201,7 @@ describe("footers", () => {
     mock.mockResolvedValue({ kind: "not-composed", invalid: [{ source: "s", reason: "r" }] });
     mount();
     open();
-    await screen.findByText("No list is configured on this deployment.");
+    await screen.findByText("The list of what you can ask could not be read.");
     expect(document.querySelector("[data-askable-invalid]")?.textContent).toBe("s: r");
   });
   it("one unreadable entry", async () => {

@@ -18,6 +18,7 @@
  * Pure. Values are returned untouched; drawing them (raw, as JSON) is `RawFields.tsx`'s job.
  */
 import { archetypePackage } from "@/archetypes/registry";
+import { drillKeysDrawn } from "@/lib/drillRows";
 import { CONTRACTS, STRUCTURAL } from "@/lib/unconsumedFields";
 
 export type RawFieldsResult =
@@ -70,7 +71,7 @@ export function rawFieldsOf(component: unknown): RawFieldsResult {
   if (!archetype) return { status: "no_declaration" };
   const declared = declaredKeysOf(archetype);
   if (!declared) return { status: "no_declaration" };
-  const excused = interpreterReadsOf(archetype);
+  const excused = new Set([...interpreterReadsOf(archetype), ...drillKeysDrawn(c)]);
   const fields: Record<string, unknown> = {};
   for (const key of Object.keys(c)) {
     if (STRUCTURAL.has(key) || declared.has(key) || excused.has(key)) continue;

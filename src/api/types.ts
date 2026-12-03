@@ -394,6 +394,9 @@ export type StreamEvent =
       /** Optional cause classification — verb_unfound, llm_timeout,
           engine_5xx, etc. — for downstream telemetry / diagnostics. */
       cause?: string;
+      /** On a failed run: the step that failed, and the run's trace id (ADR-0072 8.1). */
+      failed_step?: string;
+      trace_id?: string;
     }
   | {
       /** How long the answer is expected to take, and when the server stops waiting (lane 74's

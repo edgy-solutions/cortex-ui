@@ -52,7 +52,7 @@ import { artifactDuration } from "./formatDuration";
  *
  * So `work` is gone. The footer leads with `this answer` (the artifact's own duration_ms) and,
  * when the first lineage parent is an ask, `ask` beside it. The chain sum survives only as
- * `chain total`, in its own "total" group, drawn only when the chain holds more than this answer
+ * the chain total, in its own "total" group, drawn only when the chain holds more than this answer
  * plus its ask.
  *
  * ── 2026-11-20: THE FIRST INTENT CALL IS PART OF THE TIME ────────────────────────────────
@@ -188,12 +188,19 @@ export interface FooterNumber {
 }
 
 /**
+ * What the chain sum adds up, said on the label (architect, 2026-12-02): "chain total 1m 39s" beside an
+ * answer that took 50 s was read as that answer's time. "Cards", because an ask card in the chain counts too.
+ */
+export const chainTotalLabel = (earlier: number): string =>
+  `total of this and ${earlier} earlier card${earlier === 1 ? "" : "s"}`;
+
+/**
  * The answer footer: each number separately labelled, each drawn only when it exists.
  *
  * - `this answer`: the artifact's own duration; absent when unmeasured, never a `0s`.
  * - `ask`: the ask card's own duration, only when the first lineage parent is an ask and measured.
  * - `wall clock`, `hops`: served, never derived here.
- * - `chain total` and `artifacts`: the apart group, drawn only when the chain holds more than this
+ * - the chain total (`chainTotalLabel`) and `artifacts`: the apart group, drawn only when the chain holds more than this
  *   answer plus its ask. A partial sum carries "(N of M measured)".
  *
  * No artifact, no footer: a served timing has nothing to annotate.
@@ -241,11 +248,11 @@ export function answerFooter(e: AnswerElapsed, served: ServedAnswerTiming = NOT_
       const partial = e.measured < e.artifacts;
       out.push({
         key: "chain-total",
-        label: "chain total",
+        label: chainTotalLabel(e.artifacts - 1),
         value: partial ? `${total} (${e.measured} of ${e.artifacts} measured)` : total,
         title: partial
           ? `Summed producer time over the ${e.measured} of ${e.artifacts} artifacts in this answer's lineage chain that recorded one; a total, not this answer's time`
-          : "Summed producer time across this answer's whole lineage chain; a total, not this answer's time",
+          : "This answer's producer time plus that of every earlier card it was derived from; a total, not this answer's time",
         group: "total",
       });
     }

@@ -86,6 +86,14 @@ export interface AnswerTimingReceived {
   receivedAt: number;
 }
 
+/** What the stream's `pipeline_error` said, verbatim. An absent field was not sent. */
+export interface PipelineErrorReceived {
+  message: string;
+  cause?: string;
+  failedStep?: string;
+  traceId?: string;
+}
+
 export interface Message {
   id: string;
   role: MessageRole;
@@ -100,6 +108,11 @@ export interface Message {
    * time, the expected time and the deadline share the server's origin.
    */
   answerTiming?: AnswerTimingReceived;
+  /**
+   * The latest `pipeline_error` of this turn. `AttemptFailed` draws it when the artifact itself records
+   * no cause. It lasts as long as the page; the recorded cause is the artifact's.
+   */
+  pipelineError?: PipelineErrorReceived;
   /** Optional network or backend error message */
   error?: string;
   /** True if this message should render as a subtle receipt card */

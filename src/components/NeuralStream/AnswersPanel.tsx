@@ -833,7 +833,7 @@ function IngestReason({ a }: { a: Artifact }) {
 
 /**
  * The answer's footer numbers, each with its own label and a title saying what it measures, so
- * `this answer 12s · chain total 20s` cannot be read as a wall clock and a hop count. Shared by both rows.
+ * `this answer 12s · total of this and 1 earlier card 20s` cannot be read as a wall clock and a hop count. Shared by both rows.
  */
 function AnswerFooter({ numbers }: { numbers: FooterNumber[] }) {
   const draw = (g: FooterNumber["group"]) =>
@@ -864,7 +864,7 @@ function TimeRow({ a, ctx }: { a: Artifact; ctx: RowCtx }) {
   const byKind = useTaskKindStore((s) => s.byKind);
   // Separately labelled numbers (see `answerFooter`): `this answer` is the artifact's OWN time
   // (ruled 2026-11-19), with the ask's time beside it when it came through an ask; the chain sum is
-  // a labelled `chain total`, drawn apart. Absent when not measured, never a `0s`. `wall clock`
+  // a labelled total of the chain, drawn apart. Absent when not measured, never a `0s`. `wall clock`
   // and `hops` are the server's and wait until it serves them.
   const footer = answerFooter(answerElapsed(a, ctx.byId), NOT_SERVED);
   const summary = answerSummary(a);
@@ -1143,7 +1143,7 @@ function ClusterHeader({
 function ClusterRow({ a, ctx }: { a: Artifact; ctx: RowCtx }) {
   // Separately labelled numbers (see `answerFooter`): `this answer` is the artifact's OWN time
   // (ruled 2026-11-19), with the ask's time beside it when it came through an ask; the chain sum is
-  // a labelled `chain total`, drawn apart. Absent when not measured, never a `0s`. `wall clock`
+  // a labelled total of the chain, drawn apart. Absent when not measured, never a `0s`. `wall clock`
   // and `hops` are the server's and wait until it serves them.
   const footer = answerFooter(answerElapsed(a, ctx.byId), NOT_SERVED);
   const summary = answerSummary(a);

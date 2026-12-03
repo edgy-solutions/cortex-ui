@@ -7,8 +7,13 @@
  *   elapsed under E     → "normal": the stage and the elapsed time, no judgement
  *   E up to 2E          → "long":   "— longer than usual (usually under 1:50)"
  *   2E and over         → "stalled": "Still working after 5:03. Answers usually finish in under
- *                         1:50, so this one may be stuck." plus "The server stops waiting at 15:00."
- *                         only when D is served
+ *                         1:50, so this one may be stuck." plus "The server stops waiting at 15:00
+ *                         at the latest, and may stop sooner if nothing moves." only when D is served
+ *
+ * "AT THE LATEST" (architect, 2026-12-02: the warning states the limit the server applies). D is the ceiling
+ * for a run that keeps moving. The durable path also ends a run that stops moving (its stall bound), which
+ * `answer_timing` does not carry: a trial answer told "15:00" was ended at 9:41. So the
+ * sentence says it may stop sooner, and gives that bound no number until one is served.
  *
  * E and D are MEASUREMENTS, so they come from the producer verbatim ("a measurement belongs to the
  * producer"). With no E served, the strip shows elapsed time only and never says "longer than
@@ -53,6 +58,6 @@ export function timingLine(elapsedMs: number, timing?: ServedTiming | null): Tim
   return {
     state: "stalled",
     sentence: `Still working after ${formatClock(elapsedMs)}. Answers usually finish in under ${under}, so this one may be stuck.`,
-    deadline: served(d) ? `The server stops waiting at ${formatClock(d)}.` : null,
+    deadline: served(d) ? `The server stops waiting at ${formatClock(d)} at the latest, and may stop sooner if nothing moves.` : null,
   };
 }

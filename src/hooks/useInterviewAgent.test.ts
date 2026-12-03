@@ -391,9 +391,13 @@ describe("useInterviewAgent — the Hop 3 no-ops (deliberate, not omissions)", (
     // terminal state is the Hop 1 writer's decision delivered over Electric.
     const r = mount();
     await startTurn(r);
-    emit({ type: "pipeline_error", kind: "retrieving", message: "engine timeout" });
+    emit({ type: "pipeline_error", kind: "retrieving", message: "engine timeout", cause: "c", failed_step: "s", trace_id: "t" });
 
     expect(statusOf("retrieving")).toBe("error");
+    // Kept on the turn that owns this artifact, which is where the failure card looks for it.
+    expect(messages().find((m) => m.artifactId === artifact().id)?.pipelineError).toEqual({
+      message: "engine timeout", cause: "c", failedStep: "s", traceId: "t",
+    });
     expect(artifact().status).toBe("pending");
     expect(provenance(artifact().id).status).toBe("local:create_pending");
   });

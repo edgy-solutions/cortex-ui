@@ -48,7 +48,7 @@ describe("2E and over: the stalled line", () => {
       state: "stalled",
       sentence:
         "Still working after 5:03. Answers usually finish in under 1:50, so this one may be stuck.",
-      deadline: "The server stops waiting at 15:00.",
+      deadline: "The server stops waiting at 15:00 at the latest, and may stop sooner if nothing moves.",
     });
   });
 
