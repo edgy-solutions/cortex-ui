@@ -88,6 +88,14 @@ describe.each(ROADS)("%s", (_n, draw) => {
     expect(c.querySelector("[data-warning-on]"), "every option carries them").toBeNull();
   });
 
+  it("the module is beside the label, above the words, so two called warning 1 read apart", () => {
+    const c = draw(both(WALK_WARNINGS));
+    expect([...c.querySelectorAll("[data-served-warning]")].map((e) => [...e.children].map((x) => x.textContent))).toEqual([
+      ["warning 1, ODMRAD-A-34-10-01-00A-520A-A", "Disconnect power before removal."],
+      ["warning 1, ODMRAD-A-34-10-01-00A-720A-A", "Disconnect power before removal."],
+    ]);
+  });
+
   it("is prominent: an alert, its own heading, larger than the card's text, never collapsed or cut", () => {
     const c = draw(both(WALK_WARNINGS));
     const b = block(c)!;
@@ -117,6 +125,7 @@ describe.each(ROADS)("%s", (_n, draw) => {
   it("a null label draws no label and loses nothing else", () => {
     const c = draw(both([{ ...WALK_WARNINGS[0], warning: null }]));
     expect(c.querySelector("[data-warning-label]")).toBeNull();
+    expect(c.querySelector("[data-warning-heading]")!.textContent).toBe("ODMRAD-A-34-10-01-00A-520A-A");
     expect(texts(c)).toEqual(["Disconnect power before removal."]);
     expect(block(c)!.querySelector("h4")!.textContent).toBe("1 warning");
   });
