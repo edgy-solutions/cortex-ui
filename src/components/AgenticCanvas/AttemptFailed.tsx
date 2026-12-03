@@ -7,6 +7,21 @@ import {
   readFailureCause,
 } from "@/lib/routing";
 
+/** Where the run failed and how to find it, for a cause from the artifact or from the stream. */
+function StepAndTrace({ step, traceId, stalledS }: { step?: string; traceId?: string; stalledS?: number }) {
+  const parts = [
+    step && `step ${step}`,
+    traceId && `trace ${traceId}`,
+    stalledS !== undefined && `nothing moved for ${stalledS} s`,
+  ].filter(Boolean);
+  if (parts.length === 0) return null;
+  return (
+    <p className="mt-0.5 font-mono text-[10px] leading-snug text-slate-400">
+      {parts.join(" · ")}
+    </p>
+  );
+}
+
 /**
  * A FAILED ARTIFACT, SAID SO — and named, where the person who hit it is already looking.
  *
@@ -107,6 +122,14 @@ export function AttemptFailed({ artifact }: { artifact: Artifact }) {
               <span className="text-slate-400"> — {engine.exception}</span>
               {engine.endpoint && <span className="text-slate-400"> · {engine.endpoint}</span>}
             </p>
+          ) : engine.kind === "recorded" ? (
+            /* The server's own account, in the shape the stream's is drawn in: its message, then its name. */
+            <p className="font-mono text-[11px] text-rose-200/90">
+              <span className="text-rose-300">{engine.message || engine.exception}</span>
+              {engine.message && engine.exception && (
+                <span className="text-slate-400"> — {engine.exception}</span>
+              )}
+            </p>
           ) : (
             /* The architect's line: status and endpoint are the two a reader acts on. */
             <p className="font-mono text-[11px] text-rose-200/90">
@@ -116,7 +139,8 @@ export function AttemptFailed({ artifact }: { artifact: Artifact }) {
               {engine.endpoint && <span className="text-slate-400"> · {engine.endpoint}</span>}
             </p>
           )}
-          {engine.message && (
+          <StepAndTrace step={engine.step} traceId={engine.traceId} stalledS={engine.stalledS} />
+          {engine.message && engine.kind !== "recorded" && (
             <p className="mt-0.5 font-mono text-[10px] leading-snug text-slate-400">
               {engine.message}
             </p>
@@ -146,13 +170,7 @@ export function AttemptFailed({ artifact }: { artifact: Artifact }) {
             <span className="text-rose-300">{said.message}</span>
             {said.cause && <span className="text-slate-400"> — {said.cause}</span>}
           </p>
-          {(said.failedStep || said.traceId) && (
-            <p className="mt-0.5 font-mono text-[10px] leading-snug text-slate-400">
-              {[said.failedStep && `step ${said.failedStep}`, said.traceId && `trace ${said.traceId}`]
-                .filter(Boolean)
-                .join(" · ")}
-            </p>
-          )}
+          <StepAndTrace step={said.failedStep} traceId={said.traceId} />
         </div>
       )}
       {noCause && (

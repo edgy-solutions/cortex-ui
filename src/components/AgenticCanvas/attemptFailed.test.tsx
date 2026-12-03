@@ -541,12 +541,54 @@ describe("the engine's own account of the failure", () => {
     // `status_code` present is the ONLY evidence the engine answered. Deriving "answered" from
     // anything else makes a timeout render as a status-less HTTP error, which is the opposite
     // diagnosis and sends a reader to the wrong service.
-    expect(readEngineFailure({ failure_cause: { exception: "E", body: "oops" } })!.kind).toBe(
+    expect(readEngineFailure({ failure_cause: { exception: "E", body: "oops", endpoint: "http://h:1/g/x" } })!.kind).toBe(
       "no_response",
     );
     expect(readEngineFailure({ failure_cause: { exception: "E", status_code: 422 } })!.kind).toBe(
       "answered",
     );
+  });
+
+  // The BFF's own causes name no endpoint (`gateway.py`: generate_dagster_stream, seed_panel_dispatch).
+  it("a cause the server recorded about its own run is not an engine that did not answer", () => {
+    render(
+      <AttemptFailed
+        artifact={withCause({
+          exception: "seed_declined",
+          message: "The panel could not be opened.",
+          where: "seed_panel_dispatch",
+          step: "verifying_route",
+          trace_id: "t-9",
+        })}
+      />,
+    );
+    const el = document.querySelector("[data-engine-failure]")!;
+    expect(el.getAttribute("data-failure-kind")).toBe("recorded");
+    expect(el.textContent).toBe("The panel could not be opened. — seed_declinedstep verifying_route · trace t-9");
+  });
+
+  // The keys of iagent #649 at `eaa89b8e`, composed from its diff; replace with a capture when one is served.
+  it("a stalled answer says its message, cause, step, trace and how long nothing moved", () => {
+    render(
+      <AttemptFailed
+        artifact={withCause({
+          exception: "answer_run_stalled",
+          message: "The answer stopped making progress.",
+          where: "answer_stream_stalled",
+          step: "locate_subject",
+          trace_id: "t-9",
+          stalled_s: 390,
+        })}
+      />,
+    );
+    expect(document.querySelector("[data-engine-failure]")!.textContent).toBe(
+      "The answer stopped making progress. — answer_run_stalledstep locate_subject · trace t-9 · nothing moved for 390 s",
+    );
+  });
+
+  it("a recorded cause with only a name says the name once, and draws no step line", () => {
+    render(<AttemptFailed artifact={withCause({ exception: "KeyError", where: "generate_dagster_stream" })} />);
+    expect(document.querySelector("[data-engine-failure]")!.textContent).toBe("KeyError");
   });
 
   it("renders NoOutcomeRecorded as a pipeline fault, not an engine fault", () => {
