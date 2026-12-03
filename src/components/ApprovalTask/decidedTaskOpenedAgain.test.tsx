@@ -25,6 +25,8 @@ import { ApprovalTaskCard, type ApprovalTaskPayload } from "./ApprovalTaskCard";
 import { TriageTaskCard, type TriageTaskPayload } from "@/components/TriageTask/TriageTaskCard";
 import { GroupedReviewTable } from "@/components/GroupedReview/GroupedReviewTable";
 import type { ReviewBatch } from "@/components/GroupedReview/types";
+import { SemanticInterpreter } from "@/components/registry/SemanticInterpreter";
+import { WorkflowLens } from "@/components/AgenticCanvas/WorkflowLens";
 import { TaskContextCard } from "@/components/HUD/TaskContextCard";
 import { useHumanTaskStore, type HumanTask } from "@/store/useHumanTaskStore";
 import { useCanvasStore } from "@/store/useCanvasStore";
@@ -195,6 +197,37 @@ describe("the other task cards that draw their own options", () => {
     render(<GroupedReviewTable batch={batch} />);
     expect(resolveButton().textContent).toMatch(/Resolved/);
     expect((resolveButton() as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("a batch rejected on the canvas settles as rejected in the store, through the interpreter", async () => {
+    const w = window as { __RUNTIME_CONFIG__?: unknown };
+    w.__RUNTIME_CONFIG__ = { VITE_REVIEW_ROW_EDITS: "true" };
+    try {
+      useHumanTaskStore.getState().upsertTask(row({ taskId: "utask-r", id: "row-r", kind: "grouped_review" }));
+      actOnHumanTask.mockResolvedValue({ accepted: true });
+      const batch: ReviewBatch = {
+        batch_id: "utask-r",
+        notice_id: "PCN-1",
+        notice_type: "PCN",
+        notice_fingerprint: "fp",
+        approver: "me",
+        items: [{ mpn: "M1", proposed_disposition: "archive", needs_review: false }],
+      };
+      render(<SemanticInterpreter payload={{ components: [{ archetype: "GROUPED_REVIEW", batch }] } as never} />);
+      for (const sel of ["[data-review-reject]", '[data-review-reject-reason="parts_unusable"]', "[data-review-reject-confirm]"]) {
+        fireEvent.click(document.querySelector(sel)!);
+      }
+      await waitFor(() => expect(useHumanTaskStore.getState().tasks[0].status).not.toBe("pending"));
+      expect(useHumanTaskStore.getState().tasks[0]).toMatchObject({ status: "rejected", decision: "rejected" });
+    } finally {
+      w.__RUNTIME_CONFIG__ = undefined;
+    }
+  });
+
+  it("the workflow lens names the decision made, not the stored state", () => {
+    render(<WorkflowLens taskRef={{ ...taskToArtifact(row({ status: "approved", decision: "replace_now" })).task_ref! }} />);
+    expect(document.body.textContent).toContain(taskStateWord("approved", "replace_now"));
+    expect(taskStateWord("approved", "replace_now")).not.toBe(taskStateWord("approved", undefined));
   });
 });
 
