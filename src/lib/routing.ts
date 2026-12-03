@@ -445,7 +445,11 @@ export function readFailureCause(routing: unknown): FailureCause | null {
  *   no_response   a timeout or a DNS failure — there was no response, so `status_code` and
  *                 `body` are missing while `exception` and `message` are always present. ⛔ THE
  *                 COMMONEST INFRASTRUCTURE FAILURE CARRIES THE LEAST IN THE RECORD, so this
- *                 must read as "the engine did not answer" rather than render blanks.
+ *                 must read as "the engine did not answer" rather than render blanks. ONLY with
+ *                 an `endpoint`: the call that failed always records where it went.
+ *   recorded      a cause with no `endpoint` and no status: the BFF recorded it about its own run
+ *                 (`where`, e.g. a raised stream, a declined panel seed, a stalled answer). No call
+ *                 is on the record, so nothing here says an engine stayed silent.
  *   no_outcome    `NoOutcomeRecorded` — NOT an engine failure. ⛔ THE PRODUCER FOR THIS STATE
  *                 LANDED AT `4294b61` AND IS NOT YET ROLLED, so the branch cannot fire in
  *                 the sandbox and its absence there is NOT evidence that it is dead code.
@@ -457,7 +461,7 @@ export function readFailureCause(routing: unknown): FailureCause | null {
  *                 instead of nothing. Nothing failed downstream; the pipeline lost the thread,
  *                 and the repair is in the pipeline rather than in any engine.
  */
-export type EngineFailureKind = "answered" | "no_response" | "no_outcome" | "no_cause";
+export type EngineFailureKind = "answered" | "no_response" | "recorded" | "no_outcome" | "no_cause";
 
 export interface EngineFailure {
   kind: EngineFailureKind;
@@ -470,6 +474,11 @@ export interface EngineFailure {
   endpoint: string;
   /** What was actually SENT — a payload, not a reconstruction. */
   requestBody?: unknown;
+  /** The step that failed and the run's trace id, when the cause records them. */
+  step?: string;
+  traceId?: string;
+  /** Seconds without movement after which the run was ended (`stalled_s`). Only a stall records it. */
+  stalledS?: number;
 }
 
 /** `NoOutcomeRecorded` is the boundary's marker, not an engine's exception. */
@@ -522,5 +531,18 @@ export function readEngineFailure(resolvedIntent: unknown): EngineFailure | null
   if (typeof c.status_code === "number") {
     return { kind: "answered", exception, statusCode: c.status_code, message, endpoint, requestBody };
   }
-  return { kind: "no_response", exception, message, endpoint, requestBody };
+  // POSITIVE TEST for a call. Silence is claimed of an engine only where the record names the call.
+  if (endpoint) return { kind: "no_response", exception, message, endpoint, requestBody };
+  const step = typeof c.step === "string" ? c.step.trim() : "";
+  const traceId = typeof c.trace_id === "string" ? c.trace_id.trim() : "";
+  return {
+    kind: "recorded",
+    exception,
+    message,
+    endpoint,
+    requestBody,
+    ...(step && { step }),
+    ...(traceId && { traceId }),
+    ...(typeof c.stalled_s === "number" && { stalledS: c.stalled_s }),
+  };
 }

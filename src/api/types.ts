@@ -613,6 +613,9 @@ export interface Artifact {
      * always there — which means the commonest infrastructure failure is the one carrying the
      * LEAST in the record, and must read as "the engine did not answer" rather than as blanks.
      *
+     * `endpoint` is on every cause of a failed CALL. A cause without one was recorded by the BFF about its
+     * own run: it carries `where`, and `step` / `trace_id` / `stalled_s` when known.
+     *
      * `request_body` is what was actually SENT, not a reconstruction. Recovering the previous
      * one of these took a replay against the live pod with a hand-rebuilt body, then a second
      * read to trust the rebuild. If a 422 names a missing field, the body that omitted it is on
@@ -625,6 +628,10 @@ export interface Artifact {
       endpoint?: string;
       request_body?: unknown;
       body?: string;
+      where?: string;
+      step?: string;
+      trace_id?: string;
+      stalled_s?: number;
     } | null;
   };
 
