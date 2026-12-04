@@ -520,29 +520,28 @@ export function readEngineFailure(resolvedIntent: unknown): EngineFailure | null
 
   const endpoint = endpointPath(typeof c.endpoint === "string" ? c.endpoint.trim() : "");
   const requestBody = "request_body" in c ? c.request_body : undefined;
+  // READ ONCE, CARRIED ON EVERY KIND. These were read only on the last branch, so a cause that
+  // named an endpoint (a call that got no response) or a status lost its trace id: #659's
+  // route_intent card would have said "the engine did not answer" with no trace (gov, 2026-12-03).
+  const step = typeof c.step === "string" ? c.step.trim() : "";
+  const traceId = typeof c.trace_id === "string" ? c.trace_id.trim() : "";
+  const run = {
+    ...(step && { step }),
+    ...(traceId && { traceId }),
+    ...(typeof c.stalled_s === "number" && { stalledS: c.stalled_s }),
+  };
 
   if (exception === NO_CAUSE) return { kind: "no_cause", exception: "", message: "", endpoint: "" };
   if (exception === NO_OUTCOME) {
-    return { kind: "no_outcome", exception, message, endpoint, requestBody };
+    return { kind: "no_outcome", exception, message, endpoint, requestBody, ...run };
   }
   // POSITIVE TEST for a response. `status_code` present is the only evidence the engine
   // answered; inferring it from the absence of something else would make a timeout render as a
   // status-less HTTP error, which is the opposite diagnosis.
   if (typeof c.status_code === "number") {
-    return { kind: "answered", exception, statusCode: c.status_code, message, endpoint, requestBody };
+    return { kind: "answered", exception, statusCode: c.status_code, message, endpoint, requestBody, ...run };
   }
   // POSITIVE TEST for a call. Silence is claimed of an engine only where the record names the call.
-  if (endpoint) return { kind: "no_response", exception, message, endpoint, requestBody };
-  const step = typeof c.step === "string" ? c.step.trim() : "";
-  const traceId = typeof c.trace_id === "string" ? c.trace_id.trim() : "";
-  return {
-    kind: "recorded",
-    exception,
-    message,
-    endpoint,
-    requestBody,
-    ...(step && { step }),
-    ...(traceId && { traceId }),
-    ...(typeof c.stalled_s === "number" && { stalledS: c.stalled_s }),
-  };
+  if (endpoint) return { kind: "no_response", exception, message, endpoint, requestBody, ...run };
+  return { kind: "recorded", exception, message, endpoint, requestBody, ...run };
 }

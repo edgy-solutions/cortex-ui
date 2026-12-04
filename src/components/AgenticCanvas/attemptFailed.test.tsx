@@ -537,6 +537,45 @@ describe("the engine's own account of the failure", () => {
     expect(el.getAttribute("data-failure-status")).toBeNull();
   });
 
+  // iagent #659's route_intent cause, composed from Lane 1's packet of 2026-12-03 (the two early
+  // failure cards); replace with a capture when one is served. It names an endpoint, so it is the
+  // no_response kind, and its trace id was dropped there (gov, 2026-12-03).
+  it("a call that got no response still says the step and trace the cause records", () => {
+    render(
+      <AttemptFailed
+        artifact={withCause({
+          exception: "route_intent_failed",
+          message: "The question could not be read, so no answer was started. Ask it again.",
+          where: "route_intent",
+          step: "route_intent",
+          trace_id: "t-659",
+          endpoint: "/route_intent",
+        })}
+      />,
+    );
+    const el = document.querySelector("[data-engine-failure]")!;
+    expect(el.getAttribute("data-failure-kind")).toBe("no_response");
+    expect(el.textContent).toContain("step route_intent · trace t-659");
+  });
+
+  it("an engine that answered still says the trace the cause records", () => {
+    render(<AttemptFailed artifact={withCause({ ...MEASURED, trace_id: "t-500" })} />);
+    const el = document.querySelector("[data-engine-failure]")!;
+    expect(el.getAttribute("data-failure-kind")).toBe("answered");
+    expect(el.textContent).toContain("trace t-500");
+  });
+
+  it("a cause that records no step or trace draws no step line — the control", () => {
+    render(
+      <AttemptFailed
+        artifact={withCause({ exception: "route_intent_failed", message: "m", endpoint: "/route_intent" })}
+      />,
+    );
+    const text = document.querySelector("[data-engine-failure]")!.textContent!;
+    expect(text).not.toContain("trace");
+    expect(text).not.toContain("step ");
+  });
+
   it("does NOT infer a response from the absence of one — the discriminating control", () => {
     // `status_code` present is the ONLY evidence the engine answered. Deriving "answered" from
     // anything else makes a timeout render as a status-less HTTP error, which is the opposite
