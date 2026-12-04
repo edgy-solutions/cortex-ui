@@ -1,5 +1,5 @@
 /**
- * ONE PERSONA ON THE ROUTING PANEL (Chris, 2026-11-16).
+ * ONE PERSONA ON THE "HOW THIS WAS READ" PANEL (Chris, 2026-11-16).
  *
  * The order: "show one clearly labelled persona, not 'Acting as' and 'Voice' that disagree
  * without explanation". The panel showed two persona chips side by side: "Acting as" (the
@@ -7,7 +7,8 @@
  * design (ADR-0009), but only a hover title said so.
  *
  * Sealed here:
- *   1. The face carries exactly one persona: the caller's, labelled "Acting as".
+ *   1. The panel carries exactly one persona: the caller's, labelled "Acting as". Since
+ *      2026-12-04 it lives in the Action row's details, not on the card face.
  *   2. The owner persona is no longer a chip. It appears only in the Action row's details,
  *      labelled "Verb owned by", and when it differs from the caller the hint names both.
  *   3. When the two agree, the hint does not invent a difference.
@@ -22,9 +23,10 @@ import type { RouteDecision } from "@/api/types";
 let current: RouteDecision | null = null;
 vi.mock("@/store/useCanvasStore", () => ({
   useCurrentRouting: () => current,
+  useCurrentArtifact: () => (current ? ({ routing: current } as unknown) : null),
 }));
 
-import { RoutingDecision } from "./RoutingDecision";
+import { HowThisWasRead } from "./HowThisWasRead";
 
 const CALLER = "DATA_ENGINEER";
 const OWNER = "DATA_STEWARD";
@@ -56,22 +58,25 @@ beforeEach(() => {
   cleanup();
 });
 
-describe("routing panel: one persona", () => {
-  it("1. the face shows the caller persona once, and no 'Voice' chip", () => {
+describe("how-this-was-read panel: one persona", () => {
+  it("1. the caller persona is shown once, in the Action details, and no 'Voice' chip", () => {
     expect(CALLER).not.toBe(OWNER);
     current = decision(OWNER, CALLER);
-    const { container: c } = render(<RoutingDecision />);
+    const { container: c, getByText } = render(<HowThisWasRead />);
+    // Not on the card face: collapsed rows carry no persona at all.
+    expect(c.querySelectorAll("[data-routing-persona]")).toHaveLength(0);
+    fireEvent.click(getByText("Look up ownership"));
     expect(Array.from(c.querySelectorAll("[data-routing-persona]")).map((e) => e.getAttribute("data-routing-persona"))).toEqual([CALLER]);
     expect(ownText(c, "Acting as")).toHaveLength(1);
     expect(ownText(c, "Voice")).toHaveLength(0);
     expect(ownText(c, "answered by")).toHaveLength(0);
-    // The owner persona is not on the face at all until the details open.
-    expect(c.textContent).not.toContain(OWNER);
+    // The owner persona appears only as the "Verb owned by" line, never as a chip.
+    expect(ownText(c, OWNER)).toHaveLength(1);
   });
 
   it("2. the owner persona is in the Action details, and the hint names both when they differ", () => {
     current = decision(OWNER, CALLER);
-    const { container: c, getByText } = render(<RoutingDecision />);
+    const { container: c, getByText } = render(<HowThisWasRead />);
     fireEvent.click(getByText("Look up ownership"));
     expect(ownText(c, "Verb owned by")).toHaveLength(1);
     expect(ownText(c, OWNER)).toHaveLength(1);
@@ -82,7 +87,7 @@ describe("routing panel: one persona", () => {
 
   it("3. when the two agree, the hint states no difference", () => {
     current = decision(OWNER, OWNER);
-    const { container: c, getByText } = render(<RoutingDecision />);
+    const { container: c, getByText } = render(<HowThisWasRead />);
     fireEvent.click(getByText("Look up ownership"));
     expect(c.textContent).toContain("(the persona that owns this verb, ADR-0009)");
     expect(c.textContent).not.toContain("You asked as");

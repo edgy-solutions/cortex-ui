@@ -40,8 +40,7 @@ vi.mock("@/components/ingest/IngestStatusCard", () => ({
   ),
 }));
 // The HUD arm needs the HUD to mount without its stores' network side.
-vi.mock("@/components/HUD/OntologyMap", () => ({ OntologyMap: () => null }));
-vi.mock("@/components/HUD/RoutingDecision", () => ({ RoutingDecision: () => null }));
+vi.mock("@/components/HUD/HowThisWasRead", () => ({ HowThisWasRead: () => null }));
 vi.mock("@/components/HUD/SourcesTrail", () => ({ SourcesTrail: () => null }));
 vi.mock("@/components/HUD/DecisionPathDiagram", () => ({ DecisionPathDiagram: () => null }));
 vi.mock("@/components/HUD/GraphTrace", () => ({ GraphTrace: () => null }));

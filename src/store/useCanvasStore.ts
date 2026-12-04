@@ -772,7 +772,7 @@ const EMPTY_GRAPH_ALTERNATES: GraphTraceNode[] = [];
 
 /**
  * Derived selector — the currently-foregrounded artifact, or null if
- * none. Used by HUD components (`RoutingDecision`, `SourcesTrail`,
+ * none. Used by HUD components (`HowThisWasRead`, `SourcesTrail`,
  * `GraphTrace`) to read per-current-artifact instead of from a
  * per-turn singleton in `useInterviewStore`.
  *

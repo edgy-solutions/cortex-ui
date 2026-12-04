@@ -596,6 +596,23 @@ export interface Artifact {
     /** `{slot: value}` — what actually reached the verb. */
     accepted_slots?: Record<string, unknown>;
     /**
+     * Where each ACCEPTED slot got its value: `{slot: {value, source}}`. Produced by
+     * `iagent_pure/slot_acceptance.py` `accept_slots`. `source` is an open set of tokens
+     * (`picked`, `spoken`, `filled`, `supplied` today); read it with guards, since it can be
+     * absent, a non-object, or missing a slot.
+     */
+    bound_slot_sources?: Record<string, unknown>;
+    /**
+     * The settings this answer was computed under, one entry per accepted param AND per default
+     * used: `{slot: {value, source, kind?, label?, value_label?, referent?}}`. Produced by
+     * invincible-agent PR #669 (`tests/planning/test_slot_labels_and_defaults.py`). `label`,
+     * `referent` and `value_label` appear only when the server knows them. `kind` and `source`
+     * are OPEN sets (`source` today: picked | spoken | supplied | filled | default; `""` when an
+     * accepted param's path recorded none). A default appears ONLY here. A refused slot has no
+     * entry. Answers stored before #669 have no `settings` key, so read it with guards.
+     */
+    settings?: Record<string, unknown>;
+    /**
      * What the system declined to use, as RECORDS rather than sentences.
      *
      * It serialized as prose once (`"program_id='meridian' refused (undeclared)"`), so a

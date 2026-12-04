@@ -274,11 +274,12 @@ describe("useInterviewAgent — turn start", () => {
   });
 
   it("a new turn wipes per-turn UI grounding but NEVER a prior artifact", async () => {
-    // The canvas-overwrite class. Ontology chips are per-turn accumulators; artifacts are
+    // The canvas-overwrite class. Binding chips are per-turn accumulators; artifacts are
     // durable rows. Resetting the collection here is the regression this pins shut.
     const r = mount();
     await startTurn(r, "first");
-    emit({ type: "context_update", contextType: "ontology", data: ["Dataset"] });
+    emit({ type: "context_update", contextType: "bindings", data: ["urn:x:alpha"] });
+    expect(useInterviewStore.getState().dataBindings).toHaveLength(1);
     emit({ type: "stream_end" });
     await finishTurn(r);
 
@@ -286,7 +287,7 @@ describe("useInterviewAgent — turn start", () => {
 
     expect(artifacts()).toHaveLength(2);
     expect(artifacts().map((a) => a.question_text)).toEqual(["first", "second"]);
-    expect(useInterviewStore.getState().ontologyTerms).toEqual([]);
+    expect(useInterviewStore.getState().dataBindings).toEqual([]);
     expect(useInterviewStore.getState().accessDenial).toBeNull();
   });
 });
@@ -523,15 +524,18 @@ describe("useInterviewAgent — stream_end never manufactures green", () => {
   });
 
   it("context_update STILL applies after stream_end — it is the one handler with no agent-message guard", async () => {
-    // Event-ordering tolerance, characterized as it actually is: ontology/binding chips are
+    // Event-ordering tolerance, characterized as it actually is: binding chips are
     // agent-message-independent, so they flow whether or not a turn owns them.
     const r = mount();
     await startTurn(r);
     emit({ type: "stream_end" });
+    // The `ontology` kind is ignored on purpose (architect ruling 2026-12-04): it changes nothing.
+    const before = useInterviewStore.getState();
     emit({ type: "context_update", contextType: "ontology", data: ["Dataset"] });
+    expect(useInterviewStore.getState()).toBe(before);
+    expect("ontologyTerms" in useInterviewStore.getState()).toBe(false);
     emit({ type: "context_update", contextType: "bindings", data: ["urn:x:alpha"] });
 
-    expect(useInterviewStore.getState().ontologyTerms.map((t) => t.label)).toEqual(["Dataset"]);
     expect(useInterviewStore.getState().dataBindings.map((b) => b.model)).toEqual(["urn:x:alpha"]);
   });
 });

@@ -76,7 +76,7 @@ function isBound(v: unknown): boolean {
 }
 
 /** Formats a slot value without asserting a type the payload never declared. */
-function slotValue(v: unknown): string {
+export function slotValue(v: unknown): string {
   if (v === null) return "null";
   if (typeof v === "string") return v;
   if (typeof v === "number") return Number.isFinite(v) ? String(v) : String(v);
@@ -121,7 +121,7 @@ export function hasInterpretation(artifact: Artifact): boolean {
 /**
  * THE ROWS, AND WHAT EACH ONE IS MARKED AS.
  *
- * Rows are the UNION of the three keys, not any one of them, and each key is load-bearing for
+ * Rows are the UNION of the four keys, not any one of them, and each key is load-bearing for
  * a different reason:
  *
  * `slot_resolution` is the source of DISCLOSURE — the reader's words and what they were
@@ -141,6 +141,10 @@ export function hasInterpretation(artifact: Artifact): boolean {
  * PICK goes through `validate_bound_slots`, not the resolution ladder, so it can reach the
  * verb with no `slot_resolution` record at all. Sourcing rows from that map alone would drop
  * it — a slot that was used, shown nowhere, which is the same silent omission one field over.
+ *
+ * `settings` is the fourth key, and the ONLY one that carries DEFAULTS: a default used appears
+ * nowhere else, so a row sourced from the other three would drop it. An entry there counts as
+ * used (unless refused, which stays decisive) and brings its served label and value label.
  */
 export interface InterpretationRow {
   slot: string;
@@ -153,12 +157,15 @@ export interface InterpretationRow {
   /** The reader's own words, from whichever key carried them. */
   spoken?: string;
   used: boolean;
+  /** The `resolved_intent.settings` entry for this slot, when it is a record. */
+  setting?: Record<string, unknown>;
 }
 
 export function interpretationRows(artifact: Artifact): InterpretationRow[] {
   const ri = artifact.resolved_intent;
   const resolution = isRecord(ri?.slot_resolution) ? ri.slot_resolution : {};
   const accepted = isRecord(ri?.accepted_slots) ? ri.accepted_slots : {};
+  const settings = isRecord(ri?.settings) ? ri.settings : {};
   const refused = Array.isArray(ri?.refused_slots) ? ri.refused_slots : [];
 
   const refusedBy = new Map<string, { reason?: string; spoken?: string }>();
@@ -176,13 +183,14 @@ export function interpretationRows(artifact: Artifact): InterpretationRow[] {
   // Insertion order, resolution first: the slots with something to disclose lead, and every
   // other key adds only what it alone knows about.
   const names: string[] = [];
-  for (const k of [...Object.keys(resolution), ...Object.keys(accepted), ...refusedBy.keys()]) {
+  for (const k of [...Object.keys(resolution), ...Object.keys(accepted), ...Object.keys(settings), ...refusedBy.keys()]) {
     if (!names.includes(k)) names.push(k);
   }
 
   return names.map((slot) => {
     const rec = resolution[slot];
     const ref = refusedBy.get(slot);
+    const setting = isRecord(settings[slot]) ? settings[slot] : undefined;
     const spokenFromRec =
       isRecord(rec) && typeof rec.spoken === "string" && rec.spoken.trim() ? rec.spoken.trim() : "";
     return {
@@ -194,9 +202,34 @@ export function interpretationRows(artifact: Artifact): InterpretationRow[] {
       // USED means it reached the verb. A refusal is decisive even if the slot also appears in
       // `accepted_slots`: the two disagreeing is a producer bug, and the safe reading of a
       // disagreement is the one that does not claim a discarded value was acted on.
-      used: !refusedBy.has(slot) && Object.prototype.hasOwnProperty.call(accepted, slot),
+      used:
+        !refusedBy.has(slot) &&
+        (Object.prototype.hasOwnProperty.call(accepted, slot) || setting !== undefined),
+      setting,
     };
   });
+}
+
+/** The served label when there is one, else the slot name verbatim. Never prettified. */
+export function rowName(row: InterpretationRow): string {
+  const l = row.setting?.label;
+  return typeof l === "string" && l ? l : row.slot;
+}
+
+/**
+ * THE one value formatter for a used row. A served `value_label` wins; the reader's own words
+ * lead it in quotes when they typed them (a pick is bare), by the convention `slotValue` uses.
+ */
+export function rowValue(row: InterpretationRow): string {
+  const vl = row.setting?.value_label;
+  if (typeof vl === "string" && vl) {
+    const res = row.resolution;
+    if (isRecord(res) && typeof res.spoken === "string" && res.spoken && !isBound(res)) {
+      return `"${res.spoken}" → ${vl}`;
+    }
+    return vl;
+  }
+  return slotValue(row.resolution ?? row.accepted ?? row.setting?.value);
 }
 
 export function InterpretationStrip({ artifact }: { artifact: Artifact }) {
@@ -247,7 +280,7 @@ export function InterpretationStrip({ artifact }: { artifact: Artifact }) {
           }
           title={
             row.used
-              ? `${row.slot} = ${slotValue(row.resolution ?? row.accepted)}${
+              ? `${rowName(row)} = ${rowValue(row)}${
                   isBound(row.resolution)
                     ? " — chosen from the menu"
                     : isRecord(row.resolution)
@@ -259,9 +292,9 @@ export function InterpretationStrip({ artifact }: { artifact: Artifact }) {
                 }`
           }
         >
-          <span className={row.used ? "text-slate-600" : "text-amber-500/60"}>{row.slot} </span>
+          <span className={row.used ? "text-slate-600" : "text-amber-500/60"}>{rowName(row)} </span>
           {row.used ? (
-            slotValue(row.resolution ?? row.accepted)
+            rowValue(row)
           ) : (
             <>
               {/* THE WORDS, KEPT. Whatever else a refusal is, the reader said something, and

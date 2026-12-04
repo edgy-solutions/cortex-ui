@@ -187,3 +187,85 @@ describe("both are actually mounted — a helper nothing calls is the card we st
     expect(CARD).toMatch(/<FreshnessStamp artifact=\{artifact\} \/>/);
   });
 });
+
+// ── resolved_intent.settings (invincible-agent PR #669) ─────────────────────────────────────
+// Composed from #669's test text; it is NOT a capture.
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { InterpretationStrip, interpretationRows, rowName, rowValue } from "./InterpretationStrip";
+import type { Artifact } from "@/api/types";
+
+const art = (resolved_intent: Record<string, unknown>) =>
+  ({ id: "a", resolved_intent }) as unknown as Artifact;
+const rowOf = (ri: Record<string, unknown>, slot: string) =>
+  interpretationRows(art(ri)).find((r) => r.slot === slot)!;
+
+const P669 = {
+  settings: {
+    program_id: { value: "P1", source: "picked", kind: "one", label: "Program", value_label: "Meridian", referent: "http://x#Program" },
+    basis: { value: "period", source: "default", kind: "one", label: "Basis" },
+  },
+  accepted_slots: { program_id: "P1" },
+  bound_slot_sources: { program_id: { value: "P1", source: "picked" } },
+  slot_resolution: { program_id: { outcome: "bound", instance_id: "P1", instance_label: "Meridian" } },
+};
+
+describe("settings on the shared reader and the strip", () => {
+  it("(i) strip: settings add the default row, use label and value_label, and no drill row", () => {
+    const html = renderToStaticMarkup(createElement(InterpretationStrip, { artifact: art(P669) }));
+    const slots = Array.from(html.matchAll(/data-slot="([^"]+)"/g)).map((m) => m[1]);
+    expect(slots.sort()).toEqual(["basis", "program_id"]);
+    expect(html).toContain("Program ");
+    expect(html).toContain("Meridian");
+    expect(html).toContain("Basis ");
+    expect(html).toContain("period");
+    expect(html).not.toContain("drill");
+    expect(html).not.toContain("data-slot-refused");
+  });
+
+  it("a non-record settings, or entry, is ignored without throwing", () => {
+    expect(interpretationRows(art({ settings: "x", accepted_slots: { a: 1 } })).map((r) => r.slot)).toEqual(["a"]);
+    const rows = interpretationRows(art({ settings: { a: "str", b: null }, accepted_slots: { a: 1 } }));
+    expect(rows.map((r) => r.slot)).toEqual(["a", "b"]);
+    expect(rows[0].setting).toBeUndefined();
+    expect(rows[1].used).toBe(false);
+  });
+
+  it("(p) a refusal stays decisive over a setting", () => {
+    const r = rowOf({ settings: { x: { value: 1, source: "picked" } }, refused_slots: [{ name: "x", reason: "undeclared-zz" }] }, "x");
+    expect(r.used).toBe(false);
+  });
+
+  it("names the union in order: resolution, accepted, settings, refused", () => {
+    const rows = interpretationRows(art({
+      slot_resolution: { r: {} }, accepted_slots: { a: 1 }, settings: { s: { value: 1 } }, refused_slots: [{ name: "f" }],
+    }));
+    expect(rows.map((r) => r.slot)).toEqual(["r", "a", "s", "f"]);
+  });
+});
+
+describe("rowName and rowValue", () => {
+  const mk = (setting?: Record<string, unknown>, extra: Record<string, unknown> = {}) =>
+    ({ slot: "program_id", used: true, setting, ...extra }) as never;
+
+  it("rowName: label when non-empty, else the slot verbatim", () => {
+    expect(rowName(mk({ label: "Program" }))).toBe("Program");
+    expect(rowName(mk({ label: "" }))).toBe("program_id");
+    expect(rowName(mk({ label: 3 }))).toBe("program_id");
+    expect(rowName(mk())).toBe("program_id");
+  });
+
+  it("rowValue: value_label alone, with typed words, and with a pick", () => {
+    expect(rowValue(mk({ value_label: "FY26 Q3" }))).toBe("FY26 Q3");
+    expect(rowValue(mk({ value_label: "FY26 Q3" }, { resolution: { outcome: "exact", spoken: "Q3", value: "FY26-Q3" } }))).toBe('"Q3" → FY26 Q3');
+    expect(rowValue(mk({ value_label: "Meridian" }, { resolution: { outcome: "bound", spoken: "Meridian" } }))).toBe("Meridian");
+    expect(rowValue(mk({ value_label: "V" }, { resolution: { outcome: "exact", spoken: "" } }))).toBe("V");
+  });
+
+  it("rowValue: without a value_label falls through resolution, accepted, setting.value", () => {
+    expect(rowValue(mk({ value_label: "" , value: "s" }, { accepted: "acc" }))).toBe("acc");
+    expect(rowValue(mk({ value: "s" }, { accepted: "acc", resolution: { instance_label: "R" } }))).toBe("R");
+    expect(rowValue(mk({ value: "period" }))).toBe("period");
+    expect(rowValue(mk({}))).toBe("…");
+  });
+});

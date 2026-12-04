@@ -308,14 +308,14 @@ describe("sessionIsolation — the purge list stays complete", () => {
     // behaviour too. Transcript content is the most obviously-disclosing state in the app.
     useInterviewStore.setState({
       messages: [{ id: "m1", role: "user", content: "alice's question", isStreaming: false, timestamp: 1 }],
-      ontologyTerms: [{ id: "o1", category: "Concept", label: "alice's concept" }],
+      dataBindings: [{ id: "b1", model: "urn:alice:binding", schema: "Verified", healthy: true }],
       accessDenial: { denied_assets: [], subject: "alice", domain: "d", message: "no" },
     } as never);
 
     purgeUserScopedState();
 
     expect(useInterviewStore.getState().messages).toEqual([]);
-    expect(useInterviewStore.getState().ontologyTerms).toEqual([]);
+    expect(useInterviewStore.getState().dataBindings).toEqual([]);
     expect(useInterviewStore.getState().accessDenial).toBeNull();
   });
 

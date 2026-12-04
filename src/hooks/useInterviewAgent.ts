@@ -45,7 +45,7 @@ import {
 // Electric-covered field.
 //
 // What this hook STILL does for the SSE turn:
-//   - context_update     → ontology/binding HUD chips
+//   - context_update     → binding HUD chips (the ontology kind is ignored)
 //   - pipeline_error     → HUD step error indicator only
 //   - pipeline_stage     → HUD step status
 //   - chat_message       → agent message text (chat layer, not artifact)
@@ -129,7 +129,7 @@ function getProducedFor(): import("@/api/types").Artifact["produced_for"] {
  * Features:
  * - Streams text character-by-character (backend controls pacing)
  * - Parses special tokens to trigger thinking card animations
- * - Updates Zustand store with ontology terms and data bindings
+ * - Updates Zustand store with data bindings
  */
 /**
  * One turn's outgoing content: the phrase, and whatever the reader's answer was — a PICK from
@@ -160,7 +160,6 @@ export function useInterviewAgent() {
     updateMessage,
     setIsProcessing,
     setAccessDenial,
-    addOntologyTerm,
     addDataBinding,
     upsertThinkingStep,
     primePipelineStages,
@@ -249,15 +248,9 @@ export function useInterviewAgent() {
 
       switch (event.type) {
         case "context_update": {
-          if (event.contextType === "ontology") {
-            event.data.forEach((concept, i) => {
-              addOntologyTerm({
-                id: `concept-${Date.now()}-${i}`,
-                category: "Concept",
-                label: concept,
-              });
-            });
-          } else if (event.contextType === "bindings") {
+          // The `ontology` context_update is ignored on purpose: the concepts list was removed by
+          // the architect's ruling of 2026-12-04, since the planner's free-text concepts were never looked up.
+          if (event.contextType === "bindings") {
             event.data.forEach((uri, i) => {
               addDataBinding({
                 id: `binding-${Date.now()}-${i}`,
@@ -529,7 +522,6 @@ export function useInterviewAgent() {
     },
     [
       updateMessage,
-      addOntologyTerm,
       addDataBinding,
       upsertThinkingStep,
       markUnconfirmedStepsIncomplete,
@@ -571,7 +563,7 @@ export function useInterviewAgent() {
 
       // Reset state for the new turn
       setIsProcessing(true);
-      // Per-turn UI grounding (ontology terms, data bindings) on the
+      // Per-turn UI grounding (data bindings) on the
       // interview store stays per-turn-resettable — that's transient
       // UI state, not artifact state. The per-turn routing/sources/
       // graph_trace SINGLETONS that used to live on useInterviewStore

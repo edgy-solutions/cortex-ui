@@ -139,12 +139,6 @@ export interface Message {
   artifactId?: string;
 }
 
-export interface OntologyTerm {
-  id: string;
-  category: string; // e.g. "Asset", "Concept", "Process"
-  label: string;
-}
-
 export interface DataBinding {
   id: string;
   model: string;
@@ -182,7 +176,6 @@ export interface AccessDenial {
 
 interface InterviewState {
   messages: Message[];
-  ontologyTerms: OntologyTerm[];
   dataBindings: DataBinding[];
   /** Dead-end paths requiring user resolution */
   unresolvedPaths: string[];
@@ -204,7 +197,7 @@ interface InterviewState {
   // for grounding state too: prior artifacts' routing/sources/
   // graph_trace persist on their own rows; new turns don't wipe them.
   //
-  // HUD components (`RoutingDecision`, `SourcesTrail`, `GraphTrace`)
+  // HUD components (`HowThisWasRead`, `SourcesTrail`, `GraphTrace`)
   // now read from `useCurrentArtifact()` via the canvas store's
   // derived selectors. See ADR-0023 acceptance #2 / #3 for the why.
 
@@ -236,14 +229,13 @@ interface InterviewState {
    * "I heard you" perceived responsiveness.
    */
   primePipelineStages: (agentMsgId: string) => void;
-  addOntologyTerm: (term: OntologyTerm) => void;
   addDataBinding: (binding: DataBinding) => void;
   setUnresolvedPaths: (paths: string[]) => void;
   setIsProcessing: (isProcessing: boolean) => void;
   setAccessDenial: (denial: AccessDenial | null) => void;
   /**
    * Wipe per-turn UI-only grounding state. Currently this means the
-   * ontology terms + data bindings — they are transient UI
+   * data bindings — they are transient UI
    * accumulators tied to the live turn, NOT artifact state. The
    * routing/sources/graph_trace singletons that used to be reset here
    * are gone — they live on the artifact row now and persist per-
@@ -260,7 +252,6 @@ interface InterviewState {
 
 const initialState = {
   messages: [] as Message[],
-  ontologyTerms: [] as OntologyTerm[],
   dataBindings: [] as DataBinding[],
   unresolvedPaths: [] as string[],
   isProcessing: false,
@@ -369,13 +360,6 @@ export const useInterviewStore = create<InterviewState>((set) => ({
       }),
     })),
 
-  addOntologyTerm: (term) =>
-    set((state) => {
-      // Prevent duplicates by label
-      if (state.ontologyTerms.some((t) => t.label === term.label)) return state;
-      return { ontologyTerms: [...state.ontologyTerms, term] };
-    }),
-
   addDataBinding: (binding) =>
     set((state) => {
       if (state.dataBindings.some((b) => b.model === binding.model))
@@ -390,7 +374,7 @@ export const useInterviewStore = create<InterviewState>((set) => ({
 
   // ── Per-turn UI-only reset ──
   //
-  // Wipes the transient UI accumulators (ontology terms + data
+  // Wipes the transient UI accumulators (data
   // bindings) at the start of a new turn so the panel shows the
   // CURRENT turn's, not an accumulation across the session. The
   // routing / sources / graph_trace per-turn singletons that used to
@@ -398,7 +382,6 @@ export const useInterviewStore = create<InterviewState>((set) => ({
   // persist per-artifact, not per-turn. See ADR-0023 Phase 1.
   resetTurnGroundingUI: () =>
     set({
-      ontologyTerms: [],
       dataBindings: [],
       // Clear any prior turn's access denial so the fresh turn starts clean;
       // a new denial (if any) arrives via the access_denied SSE event.

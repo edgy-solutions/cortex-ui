@@ -1,7 +1,6 @@
 import { motion } from "framer-motion";
 import { Radar } from "lucide-react";
-import { OntologyMap } from "./OntologyMap";
-import { RoutingDecision } from "./RoutingDecision";
+import { HowThisWasRead } from "./HowThisWasRead";
 import { SourcesTrail } from "./SourcesTrail";
 import { DecisionPathDiagram } from "./DecisionPathDiagram";
 import { GraphTrace } from "./GraphTrace";
@@ -16,11 +15,9 @@ import { useCurrentArtifact } from "@/store/useCanvasStore";
  *
  * Stack (top → bottom):
  *   1. Header (radar pulse + mode toggle)
- *   2. OntologyMap     — query terms (existing, kept as-is)
- *   3. RoutingDecision — what subject + verb + engine handled this turn
- *                        (replaces the stale DataBindings card)
- *   4. SourcesTrail    — citations the engines returned
- *   5. GraphTrace      — substrate walk (detailed mode only)
+ *   2. HowThisWasRead  — subject, action, settings: how the question was read
+ *   3. SourcesTrail    — citations the engines returned
+ *   4. GraphTrace      — substrate walk (detailed mode only)
  *
  * Per architect's principle: the panel surfaces what the pipeline
  * actually did. Each section corresponds to a real pipeline emission;
@@ -56,11 +53,8 @@ export function HUD() {
         <TaskContextCard />
       ) : (
         <>
-          {/* Ontology Map (existing) */}
-          <OntologyMap />
-
-          {/* Routing Decision (Phase 2) */}
-          <RoutingDecision />
+          {/* How this was read — read-only (architect ruling 2026-12-04) */}
+          <HowThisWasRead />
 
           {/* Decision Path diagram — the DRAWN path with branches-not-taken
               (both legs). Detailed mode; the visual counterpart to the
