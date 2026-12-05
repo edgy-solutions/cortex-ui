@@ -1,12 +1,12 @@
 /** The pure canvas-settings rules. Fixtures are COMPOSED (`canvasSettings.fixtures.ts`); expectations are literals. */
 import { describe, it, expect } from "vitest";
 import {
-  barOptions, buildCanvasChange, canvasCardView, canvasHead, canvasProgress, deriveGlobals, formatLimit,
+  barOptions, buildCanvasChange, canvasCardView, canvasHead, canvasProgress, classOf, deriveGlobals, formatLimit,
   noResultSentence, normalizeOutcome, NOT_OFFERED_TEXT, settingLabel, valueLabel,
 } from "@/lib/canvasSettings";
 import { readCanvasAdmission } from "@/lib/canvasTransport";
 import { readControls } from "@/lib/answerControls";
-import { c1, c2, c3, c4, c5, c6, cDisjoint, cMany, cSearch, REF_A, REF_B } from "@/lib/canvasSettings.fixtures";
+import { c1, c2, c3, c4, c5, c6, card, cDisjoint, cMany, cSearch, REF_A, REF_B } from "@/lib/canvasSettings.fixtures";
 
 const input = (...cs: ReturnType<typeof c1>[]) => cs.map((c) => ({ answerId: c.id, settings: (c.artifact.resolved_intent as { settings: unknown }).settings }));
 const ctl = (...cs: ReturnType<typeof c1>[]) => Object.fromEntries(cs.map((c) => [c.id, readControls(c.controls)]));
@@ -43,6 +43,43 @@ describe("deriveGlobals", () => {
   });
   it("garbage settings are ignored", () => {
     expect(deriveGlobals([{ answerId: "x", settings: "no" }, { answerId: "y", settings: { p: 3 } }, { answerId: "z", settings: null }])).toEqual([]);
+  });
+});
+
+/** The page's `refers_to` terms: matched BY CLASS; an attribute, a value or no class stays on its card. */
+describe("deriveGlobals matches by class", () => {
+  const one = (id: string, referent: unknown, name = "p") => card(id, [{ name, referent, options: ["a1", "a2"] }]);
+  const pair = (r: unknown) => deriveGlobals(input(one("x1", r), one("x2", r, "q")));
+
+  it("a class named as {class} and the same class as a full URI are one setting, keyed by the class", () => {
+    const g = deriveGlobals(input(one("x1", { class: REF_A }), one("x2", REF_A, "q")));
+    expect(g).toHaveLength(1);
+    expect(g[0]!.referent).toBe(REF_A);
+    expect(g[0]!.members.map((m) => [m.answerId, m.param])).toEqual([["x1", "p"], ["x2", "q"]]);
+  });
+  it("two {class} declarations of one class match; of two classes do not", () => {
+    expect(pair({ class: REF_B }).map((x) => x.referent)).toEqual([REF_B]);
+    expect(deriveGlobals(input(one("x1", { class: REF_A }), one("x2", { class: REF_B })))).toEqual([]);
+  });
+  it("an attribute and a value stay on their cards, bare or wrapped", () => {
+    expect(pair("attribute")).toEqual([]);
+    expect(pair("value")).toEqual([]);
+    expect(pair({ class: "attribute" })).toEqual([]);
+  });
+  it("a short name is not a class: the page names every class by its full URI", () => {
+    expect(pair("ClassA")).toEqual([]);
+    expect(pair({ class: "ClassA" })).toEqual([]);
+  });
+  it("an empty or malformed class names none", () => {
+    for (const r of ["", " ", "urn: spaced", "urn:x y", " urn:x", "1urn:x", {},{ class: "" }, { class: { class: REF_A } }, { klass: REF_A }, [REF_A], 7, null]) {
+      expect(pair(r), JSON.stringify(r)).toEqual([]);
+    }
+  });
+  it("classOf: the two shapes that name a class, and nothing else", () => {
+    expect(classOf(REF_A)).toBe(REF_A);
+    expect(classOf({ class: REF_B })).toBe(REF_B);
+    expect(classOf("http://invented.example/ns#Thing")).toBe("http://invented.example/ns#Thing");
+    for (const r of ["attribute", "value", undefined, "", "Thing", { class: "value" }]) expect(classOf(r), String(r)).toBeNull();
   });
 });
 

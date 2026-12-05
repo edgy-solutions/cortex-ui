@@ -2,9 +2,14 @@
  * canvasSettings — the pure side of the canvas settings bar (#666 17, `canvasSettings` flag).
  *
  * Nothing here talks to the network or the store. A canvas setting is DERIVED, never listed: a
- * parameter is one when two or more DISTINCT cards declare a parameter with the same `referent`
- * AND the same `kind`, read from each card's `resolved_intent.settings`. Parameter names play no
- * part in the match, and cortex holds no list of measures, kinds, groups or params.
+ * parameter is one when two or more DISTINCT cards declare a parameter of the same CLASS (its
+ * `referent`, read by `classOf`) AND the same `kind` (#666 17.2; the server's `canvas_setting` row is
+ * keyed the same way, 17.4.2), read from each card's `resolved_intent.settings`. Parameter names play
+ * no part in the match, and cortex holds no list of measures, kinds, groups or params.
+ *
+ * A card's output DIMENSIONS are not read yet. The page's canvas line covers them, but nothing serves
+ * them: the envelope that states them is fin's step-3 work, and the canvas route (step 5) does not yet
+ * say what it sends for a dimension. They join through `classOf` once both are served.
  */
 import { drawAs, optionsOf, type AnswerControls, type ControlOption, type RerunOutcome } from "@/lib/answerControls";
 import type { CanvasAdmissionEntry, CanvasChangeRequest, CanvasSetting } from "@/lib/canvasTransport";
@@ -38,8 +43,29 @@ const pairKey = (a: string, b: string): string => JSON.stringify([a, b]);
 export const settingKey = (referent: string, kind: string): string => pairKey(referent, kind);
 export const canvasCardKey = (canvasId: string, answerId: string): string => pairKey(canvasId, answerId);
 
+/** An absolute URI: a scheme, a colon, then no whitespace. The page names every class by its FULL URI. */
+const ABSOLUTE_URI = /^[A-Za-z][A-Za-z0-9+.-]*:\S+$/;
+
 /**
- * The canvas's global settings. A parameter with no `referent` is never global (this is also why
+ * The class a declaration refers to, or null when it refers to none. Settings are matched BY CLASS.
+ *
+ * The page "what each output declares" (74 and fin, 2026-12-05, with fin's change 1) gives `refers_to`
+ * three forms: `{class: <full URI>}`, `attribute` and `value`. Absent is refused and never means
+ * attribute. Its canvas line: a dimension with a class `refers_to` is matched across cards by its
+ * class, exactly as a parameter's referent is, and an `attribute` one stays on its card.
+ *
+ * The SAFE set is enumerated, not the refused one. Exactly two shapes name a class: a full-URI
+ * string (a parameter's `referent`, as served today) and `{class: <full URI>}`. Everything else names
+ * none and stays on its card: `attribute`, `value`, absent, `""`, a short name, or any other object.
+ * A form nobody has thought of yet falls on that side by default.
+ */
+export function classOf(ref: unknown): string | null {
+  const v = isRecord(ref) ? ref.class : ref;
+  return typeof v === "string" && ABSOLUTE_URI.test(v) ? v : null;
+}
+
+/**
+ * The canvas's global settings. A parameter that refers to no class is never global (this is also why
  * group-by, which has no class referent, never is: no name is special-cased here). A card that
  * declares TWO params with the same referent and kind is NOT a member of that setting: cortex
  * cannot choose between them, so it keeps both on the card's own controls.
@@ -53,8 +79,9 @@ export function deriveGlobals(cards: readonly CardInput[]): GlobalSetting[] {
     if (!isRecord(c.settings)) continue;
     for (const [param, raw] of Object.entries(c.settings)) {
       if (!isRecord(raw)) continue;
-      const { referent, kind } = raw;
-      if (typeof referent !== "string" || referent === "" || typeof kind !== "string" || kind === "") continue;
+      const referent = classOf(raw.referent);
+      const { kind } = raw;
+      if (referent === null || typeof kind !== "string" || kind === "") continue;
       const k = settingKey(referent, kind);
       let g = byKey.get(k);
       if (!g) byKey.set(k, (g = { referent, kind, perCard: new Map() }));

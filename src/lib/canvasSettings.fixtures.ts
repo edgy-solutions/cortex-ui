@@ -12,7 +12,8 @@ export const REF_B = "urn:test:class/B";
 
 export interface ParamSpec {
   name: string;
-  referent?: string;
+  /** A full-URI string as served today; `{class: ...}` and the non-class forms are the page's terms. */
+  referent?: unknown;
   kind?: string;
   label?: string;
   value?: string;
