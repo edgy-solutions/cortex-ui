@@ -15,6 +15,7 @@ import { isFeatureEnabled } from "@/lib/featureFlags";
 import { summaryToArtifact, type AnswerBody, type AnswersPage } from "@/lib/answersWire";
 import type { SourcesProvenance } from "@/lib/sourceProvenance";
 import { readControls, type AnswerControls } from "@/lib/answerControls";
+import type { CanvasAdmissionEntry, CanvasSetting } from "@/lib/canvasTransport";
 
 /** The live-settings state of one card (`answerControls` flag). */
 export interface RerunState {
@@ -33,6 +34,36 @@ export interface RerunState {
 }
 
 export const IDLE_RERUN: RerunState = { token: 0, status: "idle", lastRan: {}, searched: {} };
+
+/** `canvasSettings` flag: one canvas's settings set, as the bar last read it. */
+export interface CanvasSettingsRecord {
+  settings: CanvasSetting[];
+  settingVersion: number;
+  /** The newest `setting_version` an admission returned; a result of an older one is never drawn. */
+  latestAdmitted: number;
+}
+
+/** `canvasSettings` flag: what one card on a canvas shows while a canvas change is out or after it did not take. */
+export interface CanvasCardState {
+  version: number;
+  status: "updating" | "value_refused" | "measure_refused" | "failed" | "readonly";
+  reason?: string;
+  traceId?: string | null;
+  /** The canvas values this card is updating to / was refused, as "<label>: <value label>" pairs. */
+  shown: { label: string; valueLabel: string; /** The value the card's previous answer was computed with. */ computedWith?: string }[];
+}
+
+/** `canvasSettings` flag: the bar's account of the latest admitted change. */
+export interface CanvasRunState {
+  version: number;
+  entries: CanvasAdmissionEntry[];
+  /** answerId -> the outcome that landed. */
+  landed: Record<string, string>;
+  /** Wall-clock ms the admission was received (the deadline's origin). */
+  receivedAt: number;
+  /** A refused or failed change: nothing ran. */
+  error?: string;
+}
 
 /** Do two task-artifacts carry the same displayed content? Compares the fields
  *  that matter for rendering (task_ref + display) and `rendered_output` BY
@@ -313,6 +344,24 @@ interface CanvasState {
   addRerunStub: (newId: string, ofId: string) => void;
   /** Move the card from `fromId` to `toId`: its state, and `currentArtifactId` if it was `fromId`. */
   moveRerunCard: (fromId: string, toId: string, patch: Partial<RerunState>) => void;
+  /** `canvasSettings` flag: answer id -> the canvas whose change produced it. */
+  canvasIdOf: Record<string, string>;
+  /** Per canvas: the settings set the bar holds. */
+  canvasSettings: Record<string, CanvasSettingsRecord>;
+  /** Per canvas + card (`canvasCardKey`): the card's state under a canvas change. */
+  canvasCard: Record<string, CanvasCardState>;
+  /** Per canvas: the latest admitted change's progress. */
+  canvasRun: Record<string, CanvasRunState>;
+  /** Per canvas: the answer ids the stage draws (set by the bar). */
+  canvasCards: Record<string, string[]>;
+  setCanvasSettings: (canvasId: string, patch: Partial<CanvasSettingsRecord>) => void;
+  setCanvasIdOf: (answerId: string, canvasId: string) => void;
+  /** `null` clears the card's state. */
+  setCanvasCard: (key: string, state: CanvasCardState | null) => void;
+  setCanvasRun: (canvasId: string, run: CanvasRunState | null) => void;
+  /** Record a landed outcome, only while `version` is still the run's. */
+  landCanvasCard: (canvasId: string, version: number, answerId: string, outcome: string) => void;
+  setCanvasCards: (canvasId: string, ids: string[]) => void;
   /** `subject` from the `/answers` item (the S·P subject), kept for a cluster label while `routing` is null. */
   subjects: Record<string, { uri: string; label: string }>;
   /** The unfiltered `/answers` pages; `frontier` bounds which live Electric rows are kept. */
@@ -479,6 +528,11 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
   controls: {},
   rerunOf: {},
   rerun: {},
+  canvasIdOf: {},
+  canvasSettings: {},
+  canvasCard: {},
+  canvasRun: {},
+  canvasCards: {},
   subjects: {},
   answerPaging: INITIAL_ANSWER_PAGING,
   answerSearch: null,
@@ -675,6 +729,37 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
       };
     }),
 
+  setCanvasSettings: (canvasId, patch) =>
+    set((state) => ({
+      canvasSettings: {
+        ...state.canvasSettings,
+        [canvasId]: { ...(state.canvasSettings[canvasId] ?? { settings: [], settingVersion: 0, latestAdmitted: 0 }), ...patch },
+      },
+    })),
+
+  setCanvasIdOf: (answerId, canvasId) => set((state) => ({ canvasIdOf: { ...state.canvasIdOf, [answerId]: canvasId } })),
+
+  setCanvasCard: (key, cardState) =>
+    set((state) => {
+      const { [key]: _gone, ...rest } = state.canvasCard;
+      return { canvasCard: cardState ? { ...rest, [key]: cardState } : rest };
+    }),
+
+  setCanvasRun: (canvasId, run) =>
+    set((state) => {
+      const { [canvasId]: _gone, ...rest } = state.canvasRun;
+      return { canvasRun: run ? { ...rest, [canvasId]: run } : rest };
+    }),
+
+  landCanvasCard: (canvasId, version, answerId, outcome) =>
+    set((state) => {
+      const run = state.canvasRun[canvasId];
+      if (!run || run.version !== version) return {};
+      return { canvasRun: { ...state.canvasRun, [canvasId]: { ...run, landed: { ...run.landed, [answerId]: outcome } } } };
+    }),
+
+  setCanvasCards: (canvasId, ids) => set((state) => ({ canvasCards: { ...state.canvasCards, [canvasId]: ids } })),
+
   setAnswerPaging: (patch) => set((state) => ({ answerPaging: { ...state.answerPaging, ...patch } })),
 
   setAnswerSearch: (answerSearch) => set({ answerSearch }),
@@ -811,6 +896,11 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
       controls: {},
       rerunOf: {},
       rerun: {},
+      canvasIdOf: {},
+      canvasSettings: {},
+      canvasCard: {},
+      canvasRun: {},
+      canvasCards: {},
       subjects: {},
       answerPaging: INITIAL_ANSWER_PAGING,
       answerSearch: null,

@@ -15,6 +15,7 @@ import { useCanvasStore, useCurrentArtifact, useCurrentRouting } from "@/store/u
 import { isFeatureEnabled } from "@/lib/featureFlags";
 import { getRerunTransport } from "@/lib/rerunTransport";
 import { ReadonlyNote, SettingsControls, UpdatingMark } from "./SettingsControls";
+import { useCanvasCardView } from "@/lib/useCanvasCardView";
 import { useInterviewStore } from "@/store/useInterviewStore";
 import { ConfidenceBar } from "./ConfidenceBar";
 import { fallbackVerbLabel, fallbackSubjectLabel } from "@/lib/confidence";
@@ -250,6 +251,7 @@ function SettingsSection({
   // answer, and the server has not said it can't be re-run from here. Otherwise: the read-only rows.
   const live = isFeatureEnabled("answerControls") && getRerunTransport() !== null && controls !== undefined;
   const useControls = live && status !== "readonly";
+  const canvas = useCanvasCardView(cardId);
   return (
     <div data-settings className="space-y-1">
       <div className="flex items-center gap-2">
@@ -261,7 +263,7 @@ function SettingsSection({
       </div>
       {live && status === "readonly" && <ReadonlyNote cardId={cardId} />}
       {useControls ? (
-        <SettingsControls cardId={cardId} controls={controls!} rows={rows} renderRow={(row) => <SettingsRow row={row} artifact={artifact} />} />
+        <SettingsControls cardId={cardId} controls={controls!} rows={rows} canvas={canvas} renderRow={(row) => <SettingsRow row={row} artifact={artifact} />} />
       ) : rows.length === 0 ? (
         <p className="ml-[22px] text-[11px] font-mono text-slate-600 italic">
           No settings recorded for this answer.

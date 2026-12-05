@@ -9,6 +9,7 @@ import type { RouteSeverity } from "@/lib/routing";
 import { isFeatureEnabled } from "@/lib/featureFlags";
 import { useCanvasStore } from "@/store/useCanvasStore";
 import { AttemptFailed } from "./AttemptFailed";
+import { CanvasCardFrame } from "./CanvasCardFrame";
 
 /**
  * THE BODY OF AN ANSWER, AND THE ONE PLACE THAT ASKS HOW IT WAS ROUTED.
@@ -44,6 +45,8 @@ interface AnswerBodyProps {
   components: unknown[];
   hidePersona?: boolean;
   previewRows?: number;
+  /** `canvasSettings` flag: the stored canvas this card is drawn on, so it shows a canvas change's state. */
+  canvasId?: string;
 }
 
 /**
@@ -76,10 +79,14 @@ function RerunFrame({ artifact, children }: { artifact: Artifact; children: Reac
 }
 
 export function AnswerBody(props: AnswerBodyProps) {
+  // The canvas frame lives HERE, not at the mount: a wrapper at the mount would come between the
+  // body and its AskedSection, and the offer is sealed to sit beside every body (askedPick.test).
   return (
-    <RerunFrame artifact={props.artifact}>
-      <AnswerBodyInner {...props} />
-    </RerunFrame>
+    <CanvasCardFrame canvasId={props.canvasId} artifact={props.artifact}>
+      <RerunFrame artifact={props.artifact}>
+        <AnswerBodyInner {...props} />
+      </RerunFrame>
+    </CanvasCardFrame>
   );
 }
 

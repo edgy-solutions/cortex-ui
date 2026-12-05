@@ -40,6 +40,10 @@ import { StageCard } from "./StageCard";
 import { CanvasPane } from "./CanvasPane";
 import { DockBar } from "./DockBar";
 import { CanvasExportButton } from "./CanvasExportButton";
+import { CanvasSettingsBar } from "./CanvasSettingsBar";
+import { canvasHead } from "@/lib/canvasSettings";
+import { getCanvasTransport } from "@/lib/canvasTransport";
+import { isFeatureEnabled } from "@/lib/featureFlags";
 import { SelectionActionBar } from "./SelectionActionBar";
 import { useSelectionActions } from "./useSelectionActions";
 
@@ -118,6 +122,9 @@ export function customWorld(items: { x: number; y: number; w?: number; h?: numbe
 export function GlobalCanvasStage() {
   const byKind = useTaskKindStore((s) => s.byKind);
   const artifacts = useCanvasStore((s) => s.artifacts);
+  const canvasSettingsOn = useMemo(() => isFeatureEnabled("canvasSettings"), []);
+  const canvasIdOf = useCanvasStore((s) => s.canvasIdOf);
+  const rerunOfMap = useCanvasStore((s) => s.rerunOf);
   const currentArtifactId = useCanvasStore((s) => s.currentArtifactId);
   const setCurrentArtifact = useCanvasStore((s) => s.setCurrentArtifact);
 
@@ -262,10 +269,12 @@ export function GlobalCanvasStage() {
         // the ask; what it DRAWS is whatever superseded it.
         const answerId = folded.get(it.id);
         const a = answerId ? artifactById[answerId] : artifactById[it.id];
-        return { a, pos: { x: it.x, y: it.y }, itemId: it.id, size: cardSize(it) };
+        // `canvasSettings`: the slot draws the newest canvas re-run of its chain; flag off = unchanged.
+        const head = canvasSettingsOn ? artifactById[canvasHead(answerId ?? it.id, activeCanvas!.id, canvasIdOf, rerunOfMap)] : undefined;
+        return { a: head ?? a, pos: { x: it.x, y: it.y }, itemId: it.id, size: cardSize(it) };
       })
       .filter((e) => e.a);
-  }, [isGlobal, visibleArtifacts, globalLayout, activeCanvas, artifactById, folded]);
+  }, [isGlobal, visibleArtifacts, globalLayout, activeCanvas, artifactById, folded, canvasSettingsOn, canvasIdOf, rerunOfMap]);
 
   // What export sends: the cards this view draws (a slot drawing a superseded ask's answer sends the answer).
   const boardArtifacts = useMemo(() => entries.map((e) => e.a), [entries]);
@@ -932,6 +941,7 @@ export function GlobalCanvasStage() {
             <StageCard
               key={a.id}
               artifact={a}
+              canvasId={canvasSettingsOn && activeCanvas ? activeCanvas.id : undefined}
               focused={isFocused}
               onClick={() => onCardClick(a.id)}
               onDoubleClick={() => onCardDouble(a.id)}
@@ -1142,6 +1152,13 @@ export function GlobalCanvasStage() {
           focus/full-pane the same way the group-overview button is — both are whole-canvas
           controls with no meaning once a single card fills the view. */}
       {!focusId && !fullPane && <CanvasExportButton board={boardArtifacts} />}
+      {canvasSettingsOn && activeCanvas && getCanvasTransport() && (
+        <CanvasSettingsBar
+          canvasId={activeCanvas.id}
+          cards={entries.map((e) => ({ id: e.a.id, question: e.a.question_text, slot: e.itemId ?? e.a.id }))}
+          itemIds={activeCanvas.items.map((i) => i.id)}
+        />
+      )}
 
       {/* The dock — GLOBAL + custom canvases + NEW. */}
       {!fullPane && <DockBar />}

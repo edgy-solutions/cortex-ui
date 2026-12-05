@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { drawAs, optionsOf, rerunAllowed, type AnswerControls, type ControlParam, type ControlOption } from "@/lib/answerControls";
 import { getRerunTransport, readSearchPage } from "@/lib/rerunTransport";
+import type { CanvasCardView } from "@/lib/canvasSettings";
 import { requestRerun } from "@/lib/useRerun";
 import { IDLE_RERUN, useCanvasStore } from "@/store/useCanvasStore";
 import type { InterpretationRow } from "@/components/AgenticCanvas/InterpretationStrip";
@@ -84,12 +85,16 @@ export function SettingsControls({
   controls,
   rows,
   renderRow,
+  canvas,
 }: {
   cardId: string;
   controls: AnswerControls;
   rows: InterpretationRow[];
   renderRow: (row: InterpretationRow) => ReactNode;
+  /** `canvasSettings` flag: the card is on a canvas with set settings. Absent = a single card (step 2). */
+  canvas?: CanvasCardView;
 }) {
+  const [ownOpen, setOwnOpen] = useState(false);
   const state = useCanvasStore((s) => s.rerun[cardId]) ?? IDLE_RERUN;
   const allowed = rerunAllowed(controls);
   const rowBySlot = new Map(rows.map((r) => [r.slot, r]));
@@ -181,6 +186,27 @@ export function SettingsControls({
     );
   };
 
+  const fromCanvasNames = canvas ? new Set(Object.keys(canvas.fromCanvas)) : new Set<string>();
+  // A canvas-held value is read-only here: no override control. Clicking the mark takes you to the bar.
+  const canvasRow = (p: ControlParam) => {
+    const held = canvas!.fromCanvas[p.name]!;
+    return (
+      <div key={p.name} data-slot={p.name} data-from-canvas="" className={ROW_CLASS}>
+        <span className="text-slate-500">{held.label}</span>
+        <span className="text-slate-300 break-all">{held.valueLabel}</span>
+        <button
+          type="button"
+          data-from-canvas-mark
+          onClick={() => (document.querySelector("[data-canvas-settings-bar]") as HTMLElement | null)?.focus()}
+          className="text-neon-cyan/80 hover:text-neon-cyan"
+        >
+          from canvas
+        </button>
+      </div>
+    );
+  };
+  const own = canvas ? controls.params.filter((p) => !fromCanvasNames.has(p.name)) : controls.params;
+
   return (
     <>
       {allowed !== true && (
@@ -188,10 +214,29 @@ export function SettingsControls({
           {allowed}
         </p>
       )}
-      {controls.params.map(controlRow)}
-      {leftover.map((r) => (
-        <div key={r.slot}>{renderRow(r)}</div>
-      ))}
+      {canvas && controls.params.filter((p) => fromCanvasNames.has(p.name)).map(canvasRow)}
+      {canvas && (
+        <button
+          type="button"
+          data-canvas-own-toggle
+          aria-expanded={ownOpen}
+          onClick={() => setOwnOpen((o) => !o)}
+          className="ml-[22px] text-[11px] font-mono text-slate-500 hover:text-slate-300 text-left"
+        >
+          Settings
+        </button>
+      )}
+      {(!canvas || ownOpen) && own.map(controlRow)}
+      {(!canvas || ownOpen) &&
+        leftover.map((r) => (
+          <div key={r.slot}>{renderRow(r)}</div>
+        ))}
+      {canvas && ownOpen &&
+        canvas.notUsed.map((label) => (
+          <p key={label} data-canvas-not-used className="ml-[22px] text-[11px] font-mono text-slate-500">
+            {label}: not used by this card
+          </p>
+        ))}
       {refused && (
         <p data-previous-settings className="ml-[22px] text-[11px] font-mono text-slate-500 italic">
           still showing the previous settings
