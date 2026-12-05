@@ -11,7 +11,10 @@ import {
   Crown,
   SlidersHorizontal,
 } from "lucide-react";
-import { useCurrentArtifact, useCurrentRouting } from "@/store/useCanvasStore";
+import { useCanvasStore, useCurrentArtifact, useCurrentRouting } from "@/store/useCanvasStore";
+import { isFeatureEnabled } from "@/lib/featureFlags";
+import { getRerunTransport } from "@/lib/rerunTransport";
+import { ReadonlyNote, SettingsControls, UpdatingMark } from "./SettingsControls";
 import { useInterviewStore } from "@/store/useInterviewStore";
 import { ConfidenceBar } from "./ConfidenceBar";
 import { fallbackVerbLabel, fallbackSubjectLabel } from "@/lib/confidence";
@@ -43,6 +46,8 @@ export function HowThisWasRead() {
   const decision = useCurrentRouting();
   const detailed = useInterviewStore((s) => s.groundingDisplayMode) === "detailed";
   const isProcessing = useInterviewStore((s) => s.isProcessing);
+  // `answerControls`: this answer re-ran another, so Subject and Action were carried, not chosen again.
+  const carried = useCanvasStore((s) => (artifact && isFeatureEnabled("answerControls") ? s.rerunOf[artifact.id] : undefined)) !== undefined;
 
   if (!decision) {
     return (
@@ -93,6 +98,7 @@ export function HowThisWasRead() {
       <RoutingRow
         icon={<Compass className="w-3.5 h-3.5 text-neon-blue/80" />}
         slotLabel="Subject"
+        carried={carried}
         primary={decision.about.label || fallbackSubjectLabel(decision.about.uri)}
         details={
           <div className="space-y-1">
@@ -122,6 +128,7 @@ export function HowThisWasRead() {
       <RoutingRow
         icon={<ChevronRight className="w-3.5 h-3.5 text-neon-cyan/80" />}
         slotLabel="Action"
+        carried={carried}
         primary={
           noAction
             ? "none fitted"
@@ -236,6 +243,13 @@ function SettingsSection({
   rows: ReturnType<typeof interpretationRows>;
   artifact: Artifact | null;
 }) {
+  const cardId = artifact?.id ?? "";
+  const controls = useCanvasStore((s) => s.controls[cardId]);
+  const status = useCanvasStore((s) => s.rerun[cardId]?.status);
+  // Live controls only when the flag is on, a transport is wired, the server served `controls` for this
+  // answer, and the server has not said it can't be re-run from here. Otherwise: the read-only rows.
+  const live = isFeatureEnabled("answerControls") && getRerunTransport() !== null && controls !== undefined;
+  const useControls = live && status !== "readonly";
   return (
     <div data-settings className="space-y-1">
       <div className="flex items-center gap-2">
@@ -243,56 +257,62 @@ function SettingsSection({
         <span className="text-[9px] font-mono uppercase tracking-widest text-slate-500">
           Settings
         </span>
+        {live && <UpdatingMark cardId={cardId} />}
       </div>
-      {rows.length === 0 ? (
+      {live && status === "readonly" && <ReadonlyNote cardId={cardId} />}
+      {useControls ? (
+        <SettingsControls cardId={cardId} controls={controls!} rows={rows} renderRow={(row) => <SettingsRow row={row} artifact={artifact} />} />
+      ) : rows.length === 0 ? (
         <p className="ml-[22px] text-[11px] font-mono text-slate-600 italic">
           No settings recorded for this answer.
         </p>
       ) : (
-        rows.map((row) => {
-          const raw = rowSource(artifact?.resolved_intent, row);
-          const words = slotSourceWords(raw);
-          return (
-            <div
-              key={row.slot}
-              data-slot={row.slot}
-              data-slot-source={typeof raw === "string" && raw !== "" ? raw : "absent"}
-              data-slot-refused={row.used ? undefined : ""}
-              className="ml-[22px] text-[11px] font-mono flex flex-wrap items-baseline gap-x-2"
-            >
-              <span className="text-slate-500">{rowName(row)}</span>
-              {row.used ? (
-                <>
-                  <span className="text-slate-300 break-all">
-                    {rowValue(row)}
-                  </span>
-                  {words ? (
-                    <span data-slot-source-text className="text-slate-500 italic">
-                      {words.text}
-                    </span>
-                  ) : (
-                    <span data-slot-source-text className="text-slate-600 italic">
-                      source not recorded
-                    </span>
-                  )}
-                </>
-              ) : (
-                <>
-                  {row.spoken ? (
-                    <span className="text-amber-300/70">{`"${row.spoken}"`}</span>
-                  ) : null}
-                  {/* The strip's own word for this row, so the two surfaces never word it differently. */}
-                  <span className="text-amber-300/70 uppercase tracking-wider">not used</span>
-                  {row.refusedReason ? (
-                    <span className="text-amber-500/70" data-refused-reason={row.refusedReason}>
-                      {row.refusedReason}
-                    </span>
-                  ) : null}
-                </>
-              )}
-            </div>
-          );
-        })
+        rows.map((row) => <SettingsRow key={row.slot} row={row} artifact={artifact} />)
+      )}
+    </div>
+  );
+}
+
+function SettingsRow({ row, artifact }: { row: ReturnType<typeof interpretationRows>[number]; artifact: Artifact | null }) {
+  const raw = rowSource(artifact?.resolved_intent, row);
+  const words = slotSourceWords(raw);
+  return (
+    <div
+      key={row.slot}
+      data-slot={row.slot}
+      data-slot-source={typeof raw === "string" && raw !== "" ? raw : "absent"}
+      data-slot-refused={row.used ? undefined : ""}
+      className="ml-[22px] text-[11px] font-mono flex flex-wrap items-baseline gap-x-2"
+    >
+      <span className="text-slate-500">{rowName(row)}</span>
+      {row.used ? (
+        <>
+          <span className="text-slate-300 break-all">
+            {rowValue(row)}
+          </span>
+          {words ? (
+            <span data-slot-source-text className="text-slate-500 italic">
+              {words.text}
+            </span>
+          ) : (
+            <span data-slot-source-text className="text-slate-600 italic">
+              source not recorded
+            </span>
+          )}
+        </>
+      ) : (
+        <>
+          {row.spoken ? (
+            <span className="text-amber-300/70">{`"${row.spoken}"`}</span>
+          ) : null}
+          {/* The strip's own word for this row, so the two surfaces never word it differently. */}
+          <span className="text-amber-300/70 uppercase tracking-wider">not used</span>
+          {row.refusedReason ? (
+            <span className="text-amber-500/70" data-refused-reason={row.refusedReason}>
+              {row.refusedReason}
+            </span>
+          ) : null}
+        </>
       )}
     </div>
   );
@@ -301,6 +321,8 @@ function SettingsSection({
 interface RoutingRowProps {
   icon: React.ReactNode;
   slotLabel: string;
+  /** `answerControls`: drawn after the primary when this row was carried from the answer it re-ran. */
+  carried?: boolean;
   primary: string;
   details: React.ReactNode;
   children?: React.ReactNode; // confidence bar slot (optional)
@@ -313,7 +335,7 @@ interface RoutingRowProps {
  * reasoning" pattern. Expansion is local state, not global, so opening
  * one row doesn't leak into another query's panel.
  */
-function RoutingRow({ icon, slotLabel, primary, details, children }: RoutingRowProps) {
+function RoutingRow({ icon, slotLabel, carried, primary, details, children }: RoutingRowProps) {
   const [expanded, setExpanded] = useState(false);
   return (
     <div>
@@ -329,6 +351,11 @@ function RoutingRow({ icon, slotLabel, primary, details, children }: RoutingRowP
           </span>
           <span className="text-xs text-slate-300 font-mono flex-1 truncate group-hover:text-neon-cyan transition-colors">
             {primary}
+            {carried && (
+              <span data-carried className="ml-2 text-slate-500 italic">
+                – not chosen again: same question
+              </span>
+            )}
           </span>
           <motion.span
             animate={{ rotate: expanded ? 90 : 0 }}

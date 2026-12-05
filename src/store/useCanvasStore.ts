@@ -14,6 +14,25 @@ import {
 import { isFeatureEnabled } from "@/lib/featureFlags";
 import { summaryToArtifact, type AnswerBody, type AnswersPage } from "@/lib/answersWire";
 import type { SourcesProvenance } from "@/lib/sourceProvenance";
+import { readControls, type AnswerControls } from "@/lib/answerControls";
+
+/** The live-settings state of one card (`answerControls` flag). */
+export interface RerunState {
+  /** Bumped by every change; a result whose token is no longer the card's is discarded. */
+  token: number;
+  status: "idle" | "updating" | "value_refused" | "measure_refused" | "failed" | "readonly";
+  reason?: string;
+  traceId?: string | null;
+  /** The last chosen values that ran; a refused value reverts to these. */
+  lastRan: Record<string, string>;
+  pending?: Record<string, string>;
+  /** Which refusal made the card read-only (`not_here` / `not_newest`). */
+  why?: "not_here" | "not_newest";
+  /** Values the search route returned, per param, for the drawn answer. */
+  searched: Record<string, string[]>;
+}
+
+export const IDLE_RERUN: RerunState = { token: 0, status: "idle", lastRan: {}, searched: {} };
 
 /** Do two task-artifacts carry the same displayed content? Compares the fields
  *  that matter for rendering (task_ref + display) and `rendered_output` BY
@@ -282,6 +301,18 @@ interface CanvasState {
    * for the OPENED answer (`ensureBody` in `src/lib/answersPaging.ts`).
    */
   bodies: Record<string, BodyState>;
+  /** `answerControls` flag: the served `controls` block per answer id (no entry when none was served). */
+  controls: Record<string, AnswerControls>;
+  /** New answer id -> the answer it re-ran. */
+  rerunOf: Record<string, string>;
+  /** Live-settings state per card id. */
+  rerun: Record<string, RerunState>;
+  /** Merge a patch into a card's state (created idle when absent). */
+  patchRerun: (cardId: string, patch: Partial<RerunState>) => void;
+  /** Add a body-less stub for a re-run's new answer (a held id is left alone) and record `rerunOf`. */
+  addRerunStub: (newId: string, ofId: string) => void;
+  /** Move the card from `fromId` to `toId`: its state, and `currentArtifactId` if it was `fromId`. */
+  moveRerunCard: (fromId: string, toId: string, patch: Partial<RerunState>) => void;
   /** `subject` from the `/answers` item (the S·P subject), kept for a cluster label while `routing` is null. */
   subjects: Record<string, { uri: string; label: string }>;
   /** The unfiltered `/answers` pages; `frontier` bounds which live Electric rows are kept. */
@@ -445,6 +476,9 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
   isInspectorOpen: false,
   _lastUpdateSource: {},
   bodies: {},
+  controls: {},
+  rerunOf: {},
+  rerun: {},
   subjects: {},
   answerPaging: INITIAL_ANSWER_PAGING,
   answerSearch: null,
@@ -605,7 +639,41 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
       "rest:answers_body",
     );
     get().setBodyState(id, "loaded");
+    const controls = readControls(body.controls);
+    if (controls) set((state) => ({ controls: { ...state.controls, [id]: controls } }));
   },
+
+  patchRerun: (cardId, patch) =>
+    set((state) => ({ rerun: { ...state.rerun, [cardId]: { ...(state.rerun[cardId] ?? IDLE_RERUN), ...patch } } })),
+
+  addRerunStub: (newId, ofId) =>
+    set((state) => {
+      const prior = state.artifacts.find((a) => a.id === ofId);
+      const rerunOf = { ...state.rerunOf, [newId]: ofId };
+      if (state.artifacts.some((a) => a.id === newId)) return { rerunOf };
+      // A summary row, as `applyAnswersPage` adds one; the end event carries no title, so the
+      // question is carried from the answer it re-ran.
+      const stub = summaryToArtifact({
+        id: newId,
+        ts: Date.now(),
+        title: prior?.question_text ?? "",
+        summary: prior?.summary || null,
+        type: null,
+        status: prior?.status ?? "complete",
+        subject: state.subjects[ofId] ?? null,
+        archived: false,
+      });
+      return { rerunOf, artifacts: [...state.artifacts, stub] };
+    }),
+
+  moveRerunCard: (fromId, toId, patch) =>
+    set((state) => {
+      const { [fromId]: moved, ...rest } = state.rerun;
+      return {
+        rerun: { ...rest, [toId]: { ...(moved ?? IDLE_RERUN), ...patch } },
+        ...(state.currentArtifactId === fromId ? { currentArtifactId: toId } : {}),
+      };
+    }),
 
   setAnswerPaging: (patch) => set((state) => ({ answerPaging: { ...state.answerPaging, ...patch } })),
 
@@ -740,6 +808,9 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
       inspectedNodeId: null,
       _lastUpdateSource: {},
       bodies: {},
+      controls: {},
+      rerunOf: {},
+      rerun: {},
       subjects: {},
       answerPaging: INITIAL_ANSWER_PAGING,
       answerSearch: null,

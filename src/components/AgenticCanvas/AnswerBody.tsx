@@ -6,6 +6,9 @@ import { answerSummary, hasCapturedSummary } from "@/lib/answerDisplay";
 import { readArtifactMethod } from "@/lib/cardExport";
 import { readFallbackDisclosure, splitFallbackComponents } from "@/lib/fallbackDisclosure";
 import type { RouteSeverity } from "@/lib/routing";
+import { isFeatureEnabled } from "@/lib/featureFlags";
+import { useCanvasStore } from "@/store/useCanvasStore";
+import { AttemptFailed } from "./AttemptFailed";
 
 /**
  * THE BODY OF AN ANSWER, AND THE ONE PLACE THAT ASKS HOW IT WAS ROUTED.
@@ -43,7 +46,44 @@ interface AnswerBodyProps {
   previewRows?: number;
 }
 
-export function AnswerBody({ artifact, components, hidePersona, previewRows }: AnswerBodyProps) {
+/**
+ * `answerControls` flag: the card's live-settings status around the result. The old result stays
+ * mounted and drawn while a re-run is out (dimmed), and when the measure refused it; it is never
+ * blanked. Flag off, or a card with no controls and no re-run: not so much as a wrapper.
+ */
+function RerunFrame({ artifact, children }: { artifact: Artifact; children: React.ReactNode }) {
+  const state = useCanvasStore((s) => s.rerun[artifact.id]);
+  const hasControls = useCanvasStore((s) => s.controls[artifact.id] !== undefined);
+  if (!isFeatureEnabled("answerControls") || (!state && !hasControls)) return <>{children}</>;
+  const status = state?.status ?? "idle";
+  const dim = status === "updating" || status === "measure_refused";
+  return (
+    <div data-rerun-status={status} className={dim ? "opacity-50 transition-opacity" : undefined}>
+      {children}
+      {status === "measure_refused" && (
+        <p data-rerun-not-applied className="mt-1 text-[11px] font-mono text-amber-300/80">
+          not applied{state?.reason ? `: ${state.reason}` : ""}
+        </p>
+      )}
+      {status === "failed" && (
+        <div data-rerun-failed className="mt-2">
+          <AttemptFailed artifact={{ ...artifact, status: "failed" }} />
+          {state?.traceId ? <p className="font-mono text-[10px] text-slate-400">trace {state.traceId}</p> : null}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function AnswerBody(props: AnswerBodyProps) {
+  return (
+    <RerunFrame artifact={props.artifact}>
+      <AnswerBodyInner {...props} />
+    </RerunFrame>
+  );
+}
+
+function AnswerBodyInner({ artifact, components, hidePersona, previewRows }: AnswerBodyProps) {
   const disclosure = readFallbackDisclosure(artifact.routing);
   const { shown, withheld } = splitFallbackComponents(artifact.routing, components);
 

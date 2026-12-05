@@ -10,6 +10,7 @@ import { taskKindLabel } from "@/lib/taskArtifact";
 import { useTaskKindStore } from "@/store/useTaskKindStore";
 import { ingestComponentFrom, isIngestArtifact } from "@/lib/ingestArtifact";
 import { isFeatureEnabled } from "@/lib/featureFlags";
+import { chainHeads } from "@/lib/answerControls";
 import { answerPagesHaveMore, loadOlderAnswers, runAnswerSearch } from "@/lib/answersPaging";
 import { railCutoff, shownByCutoff, sourcesToLoad, type RailSource } from "@/lib/railPaging";
 import { INGEST_AWAITING_KIND_STATUS } from "@/lib/ingestWire";
@@ -122,10 +123,18 @@ export function AnswersPanel() {
   // never on the client’s claim: the claim is refused on any turn that did not carry an
   // answer, and folding on it would hide an ask whose answer never happened.
   const folded = useMemo(() => foldedAskIds(artifacts), [artifacts]);
+  // `answerControls`: one list entry per re-run chain, the newest. Off, the list is what it was.
+  const rerunOf = useCanvasStore((s) => s.rerunOf);
+  const controlsOn = useMemo(() => isFeatureEnabled("answerControls"), []);
+  const superseded = useMemo(() => {
+    if (!controlsOn) return null;
+    const heads = new Set(chainHeads(artifacts.map((a) => a.id), rerunOf));
+    return new Set(artifacts.filter((a) => !heads.has(a.id)).map((a) => a.id));
+  }, [controlsOn, artifacts, rerunOf]);
   const sorted = useMemo(() => {
     const BUCKET_MS = 60_000; // 1 minute
     return [...artifacts]
-      .filter((a) => a.status !== "pending" && !folded.has(a.id))
+      .filter((a) => a.status !== "pending" && !folded.has(a.id) && !superseded?.has(a.id))
       .sort((a, b) => {
         const ba = Math.floor(a.created_at / BUCKET_MS);
         const bb = Math.floor(b.created_at / BUCKET_MS);
@@ -133,7 +142,7 @@ export function AnswersPanel() {
         if (b.watermark !== a.watermark) return b.watermark - a.watermark; // see-your-write within
         return b.created_at - a.created_at;
       });
-  }, [artifacts, folded]);
+  }, [artifacts, folded, superseded]);
 
   const q = search.trim().toLowerCase();
 

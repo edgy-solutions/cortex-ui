@@ -50,6 +50,11 @@ export interface AnswerBody {
   rendered_output: Artifact["rendered_output"] | null;
   routing: Artifact["routing"];
   resolved_intent: Artifact["resolved_intent"];
+  /** The `controls` block, raw (read by `readControls`). Present only when the body had the key. */
+  controls?: unknown;
+  /** Raw, beside `controls`: null on an answer that is not a re-run. Present only when the body had the key. Nothing is built on them yet. */
+  rerun_of?: unknown;
+  outcome?: unknown;
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -92,12 +97,16 @@ export function readAnswersPage(raw: unknown): AnswersPage | null {
 export function readAnswerBody(raw: unknown, id: string): AnswerBody | null {
   if (!isRecord(raw) || raw.id !== id) return null;
   const obj = <T>(v: unknown): T | null => (isRecord(v) ? (v as T) : null);
-  return {
+  const body: AnswerBody = {
     id,
     rendered_output: obj<NonNullable<Artifact["rendered_output"]>>(raw.rendered_output),
     routing: obj<NonNullable<Artifact["routing"]>>(raw.routing),
     resolved_intent: obj<Artifact["resolved_intent"]>(raw.resolved_intent) ?? ({} as Artifact["resolved_intent"]),
   };
+  if ("controls" in raw) body.controls = raw.controls;
+  if ("rerun_of" in raw) body.rerun_of = raw.rerun_of;
+  if ("outcome" in raw) body.outcome = raw.outcome;
+  return body;
 }
 
 /**
