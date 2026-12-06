@@ -1225,3 +1225,46 @@ describe("useInterviewAgent — a stage is called by its own name, never another
     expect(labelOf("locating")).toBe("Locating the subject");
   });
 });
+
+describe("useInterviewAgent — livePhases live rows", () => {
+  const live = (): StreamEvent[] => [
+    { type: "pipeline_stage", kind: "locating", status: "started" },
+    { type: "pipeline_stage", kind: "choosing_action", status: "started" },
+    {
+      type: "route_decision",
+      decision: {
+        about: { label: "Widget Alpha", uri: "urn:x:Widget", confidence: 0.9 },
+        action: { label: "assess", iri: "mesh:assess", confidence: 0.8, classify_called: true, candidate_count: 1 },
+        handled_by: { engine_name: "E", provider: "p", endpoint_url: "u" },
+      },
+    } as StreamEvent,
+  ];
+
+  it("flag off: no message ever gets liveRead", async () => {
+    const r = mount();
+    await startTurn(r);
+    for (const e of live()) {
+      emit(e);
+      expect(messages().every((m) => m.liveRead === undefined)).toBe(true);
+    }
+  });
+
+  it("flag on: started then route_decision yields subject and action finished", async () => {
+    window.localStorage.setItem("cortex.livePhases", "1");
+    try {
+      const r = mount();
+      await startTurn(r);
+      const [a, b, c] = live();
+      emit(a);
+      expect(agentMsg().liveRead).toEqual({ subject: { state: "started" } });
+      emit(b);
+      emit(c);
+      expect(agentMsg().liveRead).toEqual({
+        subject: { state: "finished", label: "Widget Alpha", confidence: 0.9 },
+        action: { state: "finished", label: "assess", confidence: 0.8 },
+      });
+    } finally {
+      window.localStorage.removeItem("cortex.livePhases");
+    }
+  });
+});

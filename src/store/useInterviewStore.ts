@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import type { LiveRead } from "@/lib/liveRead";
 import type { PipelineStageKind } from "@/api/types";
 import { PIPELINE_STAGES } from "@/api/types";
 
@@ -115,6 +116,8 @@ export interface Message {
    * no cause. It lasts as long as the page; the recorded cause is the artifact's.
    */
   pipelineError?: PipelineErrorReceived;
+  /** Live rows of the running turn (`livePhases`); dropped from view when the stored answer arrives. */
+  liveRead?: LiveRead;
   /** Optional network or backend error message */
   error?: string;
   /** True if this message should render as a subtle receipt card */

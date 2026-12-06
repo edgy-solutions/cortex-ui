@@ -27,6 +27,7 @@ import {
 import { slotSourceWords, rowSource } from "@/lib/slotSourceWords";
 import { interpretationRows, rowName, rowValue } from "@/components/AgenticCanvas/InterpretationStrip";
 import type { Artifact, SubjectCandidate } from "@/api/types";
+import type { LiveRead, LiveRowState } from "@/lib/liveRead";
 
 /**
  * HowThisWasRead — the read-only account of how the question was understood.
@@ -47,8 +48,13 @@ export function HowThisWasRead() {
   const decision = useCurrentRouting();
   const detailed = useInterviewStore((s) => s.groundingDisplayMode) === "detailed";
   const isProcessing = useInterviewStore((s) => s.isProcessing);
+  const liveRead = useInterviewStore((s) => s.messages.filter((m) => m.role === "agent").at(-1)?.liveRead);
   // `answerControls`: this answer re-ran another, so Subject and Action were carried, not chosen again.
   const carried = useCanvasStore((s) => (artifact && isFeatureEnabled("answerControls") ? s.rerunOf[artifact.id] : undefined)) !== undefined;
+
+  if (!decision && isProcessing && isFeatureEnabled("livePhases")) {
+    return <LivePanel liveRead={liveRead} detailed={detailed} />;
+  }
 
   if (!decision) {
     return (
@@ -221,12 +227,53 @@ export function HowThisWasRead() {
   );
 }
 
-function PanelHeader() {
+/**
+ * LivePanel — `livePhases`: the rows of the question still being read, from the live events of the
+ * running turn. Replaced whole by the finished panel when the stored answer arrives; never merged.
+ */
+function LivePanel({ liveRead, detailed }: { liveRead: LiveRead | undefined; detailed: boolean }) {
+  return (
+    <div className="glass-panel-sm p-3 space-y-2">
+      <PanelHeader title="How this question is being read" />
+      <LiveRow slot="subject" name="Subject" startedText="looking up…" row={liveRead?.subject} detailed={detailed} />
+      <LiveRow slot="action" name="Action" startedText="choosing…" row={liveRead?.action} detailed={detailed} />
+      <LiveRow slot="values" name="Values" startedText="" row={undefined} detailed={detailed} />
+    </div>
+  );
+}
+
+const GLYPH = {
+  none: ["○", "not reported yet"],
+  started: ["●", "started"],
+  finished: ["✓", "finished"],
+  failed: ["✕", "failed"],
+} as const;
+
+function LiveRow({ slot, name, startedText, row, detailed }: { slot: string; name: string; startedText: string; row: LiveRowState | undefined; detailed: boolean }) {
+  const state = row?.state ?? "none";
+  const [glyph, glyphLabel] = GLYPH[state];
+  return (
+    <div data-live-row={slot} data-live-state={state} className="font-mono text-xs">
+      <div className="flex items-baseline gap-2">
+        <span aria-label={glyphLabel} className="text-slate-500">{glyph}</span>
+        <span className="text-[10px] uppercase tracking-widest text-slate-500">{name}</span>
+        {row?.state === "started" && <span className="text-slate-400 italic">{startedText}</span>}
+        {row?.state === "finished" && <span className="text-slate-200">{row.label}</span>}
+        {row?.state === "failed" && <span className="text-slate-200">{row.text}</span>}
+        {!row && <span className="text-slate-600 italic">not reported yet</span>}
+      </div>
+      {row?.state === "finished" && detailed && row.confidence !== undefined && <ConfidenceBar value={row.confidence} />}
+      {row?.state === "failed" && row.reason && <p className="text-slate-500 pl-5">{row.reason}</p>}
+    </div>
+  );
+}
+
+function PanelHeader({ title = "How this was read" }: { title?: string } = {}) {
   return (
     <div className="flex items-center gap-2 mb-2">
       <Target className="w-3.5 h-3.5 text-neon-cyan/70" />
       <span className="text-[10px] font-mono uppercase tracking-widest text-slate-500">
-        How this was read
+        {title}
       </span>
     </div>
   );

@@ -22,6 +22,8 @@ import { refusalFromDetail } from "@/lib/askableMeasures";
 import { readSourcesProvenance } from "@/lib/sourceProvenance";
 import { usePersonaStore } from "@/store/usePersonaStore";
 import { stageLabel } from "@/lib/stageLabel";
+import { foldLiveRead } from "@/lib/liveRead";
+import { isFeatureEnabled } from "@/lib/featureFlags";
 import {
   isMockGroundingEnabled,
   runMockGroundingFor,
@@ -246,6 +248,13 @@ export function useInterviewAgent() {
       // it via the chat-layer's findIndex; the canvas-store getter has
       // moved to the (single) site that still needs it.
 
+      const foldLive = () => {
+        if (!agentId || !isFeatureEnabled("livePhases")) return;
+        const msg = useInterviewStore.getState().messages.find((m) => m.id === agentId);
+        const next = foldLiveRead(msg?.liveRead, event);
+        if (next !== msg?.liveRead) updateMessage(agentId, { liveRead: next });
+      };
+
       switch (event.type) {
         case "context_update": {
           // The `ontology` context_update is ignored on purpose: the concepts list was removed by
@@ -264,6 +273,7 @@ export function useInterviewAgent() {
         }
 
         case "pipeline_error": {
+          foldLive();
           if (!agentId) break;
           // Typed error event — replaces the legacy action="error"
           // status. If the error is bound to a specific pipeline stage
@@ -296,6 +306,7 @@ export function useInterviewAgent() {
         }
 
         case "pipeline_stage": {
+          foldLive();
           // New typed grounding-panel event. Maps 1:1 to a known
           // pipeline kind; the upsert collapses repeated `started`
           // events (e.g. retries) to a single row.
@@ -335,6 +346,7 @@ export function useInterviewAgent() {
         }
 
         case "route_decision":
+          foldLive();
           // Hop 3: `routing`, `produced_by`, `resolved_intent` are
           // ALL Electric-covered. Pre-Hop-3, this handler refined
           // produced_by from its pending sentinel — now the cortex-bff
