@@ -385,7 +385,7 @@ describe("the first consumer's field names are read, and named", () => {
     const rows = PRODUCER_ROWS().map((r) => ({ ...r, value: 1 }));
     render(<CompetingMeasures rows={rows} {...PRODUCER_ENVELOPE} />);
     const amount = document.querySelector('[data-method="CPI"] .tabular-nums')!;
-    expect(amount.textContent!.trim()).toMatch(/^\$1(\.00?)?$/);
+    expect(amount.textContent!.trim()).toMatch(/^1(\.00?)? USD$/);
   });
 
   it("SAYS it read a domain alias — tolerated is not standard", async () => {

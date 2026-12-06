@@ -83,7 +83,7 @@ describe("the method is not optional at the renderer either", () => {
     // as a whole element — the assertion is that the method is SHOWN, not how it is worded.
     expect(screen.getByText(/CPI method/i)).toBeTruthy();
     expect(screen.getByText("EAC = BAC / CPI")).toBeTruthy();
-    expect(screen.getByText(/\$14\.2M|\$14\.15M/)).toBeTruthy();
+    expect(screen.getByText(/14\.2M USD|14\.15M USD/)).toBeTruthy();
   });
 });
 
@@ -92,14 +92,14 @@ describe("it reads the producer's numbers and re-derives none of them", () => {
     // `vac` is budget minus forecast, computed upstream. Two places subtracting is two places
     // to disagree — and a renderer that re-derived it would silently win that disagreement.
     render(<ForecastMeasure rows={row({ vac: -2152381 })} value_unit="USD" />);
-    const over = screen.getByText(/-\$2\.2M|-\$2\.15M/);
+    const over = screen.getByText(/-2\.2M USD|-2\.15M USD/);
     expect(over).toBeTruthy();
   });
 
   it("states NO verdict when `vac` is absent rather than computing one from bac", () => {
     render(<ForecastMeasure rows={row({ vac: undefined })} value_unit="USD" />);
     // The variance slot says nothing; it does not fall back to bac − eac.
-    expect(screen.queryByText(/-\$2\.2M|-\$2\.15M/)).toBeNull();
+    expect(screen.queryByText(/-2\.2M USD|-2\.15M USD/)).toBeNull();
   });
 
   it("and the VARIANCE TILE is not coloured adverse from a derivation either", () => {
@@ -127,7 +127,7 @@ describe("it reads the producer's numbers and re-derives none of them", () => {
     // A zero is a measurement. "We were not told" and "it is nought" are different claims.
     render(<ForecastMeasure rows={row({ etc: undefined })} value_unit="USD" />);
     expect(screen.getAllByText("—").length).toBeGreaterThan(0);
-    expect(screen.queryByText("$0")).toBeNull();
+    expect(screen.queryByText("0 USD")).toBeNull();
   });
 
   it("says how thin the projection's basis is when it rests on one period", () => {

@@ -358,7 +358,7 @@ describe("dimensionless values are formatted as ratios, not as amounts", () => {
   it("an AMOUNT keeps its money formatting — the fix must not cost the other case", () => {
     // Why the UNIT decides and not the magnitude: rounding $847.32 to two decimals is fine, but
     // rounding it to a compacted ratio is not, and `formatAmount` already gets money right.
-    expect(formatSeriesValue(1100000, "USD")).toContain("$1.1M");
+    expect(formatSeriesValue(1100000, "USD")).toContain("1.1M USD");
     expect(formatSeriesValue(847.32, "USD")).toMatch(/847/);
   });
 

@@ -23,6 +23,7 @@ import {
   Bar, BarChart, CartesianGrid, Cell, Legend, ReferenceLine,
   ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
+import { formatAmount } from "@/lib/formatAmount";
 import { validatePeriodSeries, type PeriodSeriesRow } from "./PeriodSeries.contract";
 
 export interface PeriodSeriesProps {
@@ -36,14 +37,9 @@ export interface PeriodSeriesProps {
    */
   valid_as_of?: string;
   state_version?: number;
+  /** The unit the numbers are in, declared by the producer and never inferred. */
+  value_unit?: string;
 }
-
-const fmt = (n: number): string => {
-  const abs = Math.abs(n);
-  if (abs >= 1_000_000) return `$${(n / 1_000_000).toFixed(2)}M`;
-  if (abs >= 1_000) return `$${(n / 1_000).toFixed(0)}K`;
-  return `$${n.toFixed(0)}`;
-};
 
 /**
  * The deliberate-empty state. Carries the CONTRACT'S OWN REFUSAL REASON, verbatim.
@@ -67,7 +63,7 @@ function DeliberateEmpty({ reason, scope }: { reason: string; scope?: string }) 
 }
 
 export function PeriodSeries({
-  rows, scope_label, valid_as_of, state_version,
+  rows, scope_label, valid_as_of, state_version, value_unit,
 }: PeriodSeriesProps) {
   const result = validatePeriodSeries(rows);
   if (result.kind === "empty") {
@@ -103,13 +99,13 @@ export function PeriodSeries({
             <BarChart data={series} margin={{ top: 8, right: 8, left: 8, bottom: 8 }}>
               <CartesianGrid strokeDasharray="3 3" stroke={GRID_LINE} />
               <XAxis dataKey="period" tick={{ fill: MUTED, fontSize: 11 }} />
-              <YAxis tickFormatter={fmt} tick={{ fill: MUTED, fontSize: 11 }} width={64} />
+              <YAxis tickFormatter={(v: number) => formatAmount(v, value_unit)} tick={{ fill: MUTED, fontSize: 11 }} width={84} />
               <Tooltip
                 // Typed loosely because recharts' Formatter admits undefined and non-numeric
                 // values; narrowing here rather than casting the whole formatter keeps the
                 // "no `any`" rule and still tells the truth about a missing value.
                 formatter={(v: unknown, name: unknown) => [
-                  typeof v === "number" ? fmt(v) : "—",
+                  typeof v === "number" ? formatAmount(v, value_unit) : "—",
                   String(name ?? ""),
                 ]}
                 contentStyle={{
@@ -133,7 +129,7 @@ export function PeriodSeries({
               {uniformCap !== null && (
                 <ReferenceLine
                   y={uniformCap} stroke={LIMIT} strokeDasharray="4 4"
-                  label={{ value: `cap ${fmt(uniformCap)}`, fill: LIMIT,
+                  label={{ value: `cap ${formatAmount(uniformCap, value_unit)}`, fill: LIMIT,
                            fontSize: 10, fontFamily: "monospace", position: "right" }}
                 />
               )}
@@ -159,15 +155,15 @@ export function PeriodSeries({
             {series.map((r) => (
               <tr key={r.period} className={r.over_cap ? "bg-rose-500/[0.06]" : undefined}>
                 <td className="px-3 py-2 font-mono text-sm text-slate-100">{r.period}</td>
-                <td className="px-3 py-2 font-mono text-sm text-slate-300">{fmt(r.total)}</td>
+                <td className="px-3 py-2 font-mono text-sm text-slate-300">{formatAmount(r.total, value_unit)}</td>
                 <td className="px-3 py-2 font-mono text-sm text-slate-300">
                   {r.cap === null
                     ? <span className="text-slate-600">no cap recorded</span>
-                    : fmt(r.cap)}
+                    : formatAmount(r.cap, value_unit)}
                 </td>
                 <td className="px-3 py-2 font-mono text-sm">
                   {r.over_cap && r.overage !== null
-                    ? <span className="text-rose-400">{fmt(r.overage)}</span>
+                    ? <span className="text-rose-400">{formatAmount(r.overage, value_unit)}</span>
                     : <span className="text-slate-600">—</span>}
                 </td>
               </tr>

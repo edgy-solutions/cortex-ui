@@ -13,8 +13,8 @@ describe("FailureRecordSet (derived from the producer packet, not a live capture
     expect(screen.getAllByRole("button").length).toBe(F.rows.length);
   });
 
-  it("prints the noun unit 'failures' bare, with no currency symbol", () => {
-    expect(formatAmount(7, "failures")).toBe("7");
+  it("prints the declared unit 'failures' after the number, with no currency symbol", () => {
+    expect(formatAmount(7, "failures")).toBe("7 failures");
     const { container } = render(<ContributionRanking {...F} />);
     expect(container.textContent).not.toMatch(/[$€£¥]/);
   });

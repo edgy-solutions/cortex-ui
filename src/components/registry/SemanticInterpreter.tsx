@@ -354,6 +354,7 @@ const renderComponent = (
           scope_label={comp.scope_label}
           valid_as_of={comp.valid_as_of}
           state_version={comp.state_version}
+          value_unit={comp.value_unit}
         />
       );
 

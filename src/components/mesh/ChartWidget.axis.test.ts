@@ -74,22 +74,22 @@ describe("formatAxisValue", () => {
 
   it("READS the declared unit — the producer knows it is money, the renderer does not", () => {
     expect(CHART_WIDGET_CONTRACT.fields.value_unit.required).toBe(false);
-    expect(formatAxisValue(1_500_000, "USD")).toBe("$1.5M");
-    expect(formatAxisValue(500, "GBP")).toBe("£500");
+    expect(formatAxisValue(1_500_000, "USD")).toBe("1.5M USD");
+    expect(formatAxisValue(500, "GBP")).toBe("500 GBP");
     // Case is the producer's business, not the axis's.
-    expect(formatAxisValue(2_000_000, "usd")).toBe("$2M");
+    expect(formatAxisValue(2_000_000, "usd")).toBe("2M usd");
   });
 
-  it("puts the symbol INSIDE the sign — on a cost curve the sign carries the meaning", () => {
+  it("keeps the sign in front of the magnitude — on a cost curve the sign carries the meaning", () => {
     // "$-1.5M" makes a reader hunt for the minus. "-$1.5M" does not.
-    expect(formatAxisValue(-1_500_000, "USD")).toBe("-$1.5M");
+    expect(formatAxisValue(-1_500_000, "USD")).toBe("-1.5M USD");
   });
 
-  it("an UNRECOGNISED unit means say less, not paste a token onto every tick", () => {
+  it("ANY declared unit is shown as declared, after the magnitude", () => {
     // A bare token ("hours", "widgets") has no agreed axis rendering, and inventing one
     // would push arbitrary text into a gutter already narrow enough to have clipped
     // digits once. Unknown unit degrades to the honest magnitude.
-    expect(formatAxisValue(1_500_000, "hours")).toBe("1.5M");
+    expect(formatAxisValue(1_500_000, "hours")).toBe("1.5M hours");
     expect(formatAxisValue(1_500_000, "")).toBe("1.5M");
   });
 

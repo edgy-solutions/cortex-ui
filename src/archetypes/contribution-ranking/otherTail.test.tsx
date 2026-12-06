@@ -31,7 +31,7 @@ describe("the other row is drawn last and is never a ranked driver", () => {
     const lis = c.querySelectorAll("ol > li");
     expect(lis).toHaveLength(3);
     expect(lis[2].hasAttribute("data-other-tail")).toBe(true);
-    expect(lis[2].querySelector("summary")?.textContent).toBe("All other · 2 contributors · open-$40K5%");
+    expect(lis[2].querySelector("summary")?.textContent).toBe("All other · 2 contributors · open-40K USD5%");
   });
 
   it("opens to its members in place, without a click on the canvas reaching the card's parent", () => {
@@ -48,7 +48,7 @@ describe("the other row is drawn last and is never a ranked driver", () => {
       "Control Account 5.5",
       "Control Account 6.1",
     ]);
-    expect(details.querySelector("ul")?.textContent).toContain("+$30K");
+    expect(details.querySelector("ul")?.textContent).toContain("+30K USD");
     fireEvent.pointerDown(tail.querySelector("summary")!);
     expect(down).not.toHaveBeenCalled();
     fireEvent.pointerDown(c.querySelector("h3")!);
@@ -64,7 +64,7 @@ describe("the other row is drawn last and is never a ranked driver", () => {
     const widths = [...c.querySelectorAll<HTMLElement>("ol [style]")].map((n) => n.style.width);
     expect(widths).toEqual(["25%", "100%"]);
     expect(c.querySelector("[data-sign-withheld]")).toBeNull();
-    expect(c.querySelector("ol > li > button")?.textContent).toContain("+$800");
+    expect(c.querySelector("ol > li > button")?.textContent).toContain("+800 USD");
   });
 
   it("an unjudged remainder is said in the legend, as any grey bar is", () => {

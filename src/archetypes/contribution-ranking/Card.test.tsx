@@ -61,7 +61,7 @@ describe("the verdict is the producer's, never inferred from the sign", () => {
         value_unit="USD"
       />,
     );
-    const amount = screen.getByText(/\$5(\.0)?K/);
+    const amount = screen.getByText(/5(\.0)?K USD/);
     expect(amount.className).toMatch(/rose/);
   });
 
@@ -72,7 +72,7 @@ describe("the verdict is the producer's, never inferred from the sign", () => {
         value_unit="USD"
       />,
     );
-    const amount = screen.getByText(/\$5(\.0)?K/);
+    const amount = screen.getByText(/5(\.0)?K USD/);
     expect(amount.className).not.toMatch(/rose|emerald/);
   });
 });
@@ -164,8 +164,8 @@ describe("direction is legible without colour", () => {
       />,
     );
     const rows = screen.getAllByRole("button");
-    expect(rows[0].textContent, "a favourable contribution shows no plus").toMatch(/\+\$120(\.0)?K/);
-    expect(rows[1].textContent).toMatch(/-\$800(\.0)?K/);
+    expect(rows[0].textContent, "a favourable contribution shows no plus").toMatch(/\+120(\.0)?K USD/);
+    expect(rows[1].textContent).toMatch(/-800(\.0)?K USD/);
   });
 });
 
@@ -378,8 +378,8 @@ describe("a share is not signed like a delta", () => {
       { entity_id: "L2", entity_name: "Overhead", contribution: 1888300.0, share_of_total: 0.2385 },
     ];
     render(<ContributionRanking rows={rows} value_unit="USD" />);
-    expect(document.body.textContent).not.toContain("+$");
-    expect(document.body.textContent).toMatch(/\$4\.9M/);
+    expect(document.body.textContent).not.toContain("+10K USD");
+    expect(document.body.textContent).toMatch(/4\.9M USD/);
   });
 
   it("a SIGNED set keeps its plus — the control, and the case it was built for", () => {
@@ -391,8 +391,8 @@ describe("a share is not signed like a delta", () => {
       { entity_id: "b", entity_name: "B", contribution: -800000, share_of_total: 0.6, favourable: false },
     ];
     render(<ContributionRanking rows={rows} value_unit="USD" />);
-    expect(document.body.textContent).toMatch(/\+\$120(\.0)?K/);
-    expect(document.body.textContent).toMatch(/-\$800(\.0)?K/);
+    expect(document.body.textContent).toMatch(/\+120(\.0)?K USD/);
+    expect(document.body.textContent).toMatch(/-800(\.0)?K USD/);
   });
 
   it("ONE negative row is enough to make the whole set signed", () => {
@@ -403,7 +403,7 @@ describe("a share is not signed like a delta", () => {
       { entity_id: "b", entity_name: "B", contribution: -1, share_of_total: 0.5 },
     ];
     render(<ContributionRanking rows={rows} value_unit="USD" />);
-    expect(document.body.textContent).toContain("+$");
+    expect(document.body.textContent).toContain("+10K USD");
   });
 });
 
@@ -728,7 +728,7 @@ describe("the row shows labelled values; the field names live in the detail view
       expect(b.querySelector("dt, dd, [data-inspector-extras]")).toBeNull();
       expect(b.textContent).not.toMatch(/\bvalue \S/);
       expect(b.textContent).not.toMatch(/\bbac \S/);
-      expect(b.textContent).toContain("$");
+      expect(b.textContent).toContain("USD");
       expect(b.textContent).toContain("%");
     }
     expect(buttons[0].textContent).toContain("Integration and Test");

@@ -16,8 +16,8 @@ describe("FailureTrend (derived from the producer packet, not a live capture)", 
     expect(container.textContent).toContain("Failures");
   });
 
-  it("prints the noun unit 'failures' bare, with no currency symbol", () => {
-    expect(formatAmount(3, "failures")).toBe("3");
+  it("prints the declared unit 'failures' after the number, with no currency symbol", () => {
+    expect(formatAmount(3, "failures")).toBe("3 failures");
     const { container } = render(<MultiSeries {...T} />);
     expect(container.textContent).not.toMatch(/[$€£¥]/);
   });
