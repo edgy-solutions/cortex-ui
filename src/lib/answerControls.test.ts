@@ -27,6 +27,28 @@ describe("readControls", () => {
     expect(empty).toBeDefined();
     expect(empty!.params).toEqual([]);
   });
+  it("reads dimensions (17.8.1 item 4): bad entries dropped, uses kept to strings, label non-string null, absent []", () => {
+    const base = { of: "x", params: [] };
+    expect(readControls(base)!.dimensions).toEqual([]);
+    expect(readControls({ ...base, dimensions: "no" })!.dimensions).toEqual([]);
+    const got = readControls({
+      ...base,
+      dimensions: [
+        { dimension: "d1", label: "Dim one", refers_to: { class: "urn:x:A" }, uses: ["p", 3, "q", null] },
+        { dimension: "d2", label: 5, refers_to: "attribute", uses: "p" },
+        { dimension: "d3" },
+        { dimension: "", label: "empty" },
+        { label: "no name" },
+        "x",
+        null,
+      ],
+    })!.dimensions;
+    expect(got).toEqual([
+      { dimension: "d1", label: "Dim one", refers_to: { class: "urn:x:A" }, uses: ["p", "q"] },
+      { dimension: "d2", label: null, refers_to: "attribute", uses: [] },
+      { dimension: "d3", label: null, refers_to: undefined, uses: [] },
+    ]);
+  });
   it("keeps every param of the fixture, in order", () => {
     expect(controls(MAIN).params.map((p) => p.name)).toEqual(["p_one", "p_search", "p_many"]);
   });

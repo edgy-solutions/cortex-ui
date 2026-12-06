@@ -188,10 +188,10 @@ export function SettingsControls({
 
   const fromCanvasNames = canvas ? new Set(Object.keys(canvas.fromCanvas)) : new Set<string>();
   // A canvas-held value is read-only here: no override control. Clicking the mark takes you to the bar.
-  const canvasRow = (p: ControlParam) => {
-    const held = canvas!.fromCanvas[p.name]!;
+  const canvasRow = (key: string) => {
+    const held = canvas!.fromCanvas[key]!;
     return (
-      <div key={p.name} data-slot={p.name} data-from-canvas="" className={ROW_CLASS}>
+      <div key={key} data-slot={key} data-from-canvas="" data-from-canvas-as={held.as} className={ROW_CLASS}>
         <span className="text-slate-500">{held.label}</span>
         <span className="text-slate-300 break-all">{held.valueLabel}</span>
         <button
@@ -205,6 +205,8 @@ export function SettingsControls({
       </div>
     );
   };
+  // A held key that is not a param name is a dimension filter: the same read-only row, after the param rows.
+  const filterKeys = canvas ? Object.keys(canvas.fromCanvas).filter((k) => !paramNames.has(k)) : [];
   const own = canvas ? controls.params.filter((p) => !fromCanvasNames.has(p.name)) : controls.params;
 
   return (
@@ -214,7 +216,8 @@ export function SettingsControls({
           {allowed}
         </p>
       )}
-      {canvas && controls.params.filter((p) => fromCanvasNames.has(p.name)).map(canvasRow)}
+      {canvas && controls.params.filter((p) => fromCanvasNames.has(p.name)).map((p) => canvasRow(p.name))}
+      {canvas && filterKeys.map(canvasRow)}
       {canvas && (
         <button
           type="button"

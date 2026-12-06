@@ -23,7 +23,7 @@ import type { RouteDecision } from "@/api/types";
 let current: RouteDecision | null = null;
 vi.mock("@/store/useCanvasStore", () => ({
   // The panel reads the live-settings maps (answerControls); empty here, as on a store with no re-run.
-  useCanvasStore: (sel: (s: unknown) => unknown) => sel({ rerunOf: {}, controls: {}, rerun: {}, canvasCards: {}, canvasSettings: {}, artifacts: [] }),
+  useCanvasStore: (sel: (s: unknown) => unknown) => sel({ rerunOf: {}, controls: {}, rerun: {}, canvasState: {}, canvasDrawn: {}, canvasExpired: {}, canvasError: {}, artifacts: [] }),
   useCurrentRouting: () => current,
   useCurrentArtifact: () => (current ? ({ routing: current } as unknown) : null),
 }));

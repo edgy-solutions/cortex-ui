@@ -47,6 +47,8 @@ interface AnswerBodyProps {
   previewRows?: number;
   /** `canvasSettings` flag: the stored canvas this card is drawn on, so it shows a canvas change's state. */
   canvasId?: string;
+  /** `canvasSettings` flag: the canvas item this card sits in (the server's `item_id`). */
+  canvasItemId?: string;
 }
 
 /**
@@ -82,7 +84,7 @@ export function AnswerBody(props: AnswerBodyProps) {
   // The canvas frame lives HERE, not at the mount: a wrapper at the mount would come between the
   // body and its AskedSection, and the offer is sealed to sit beside every body (askedPick.test).
   return (
-    <CanvasCardFrame canvasId={props.canvasId} artifact={props.artifact}>
+    <CanvasCardFrame canvasId={props.canvasId} itemId={props.canvasItemId} artifact={props.artifact}>
       <RerunFrame artifact={props.artifact}>
         <AnswerBodyInner {...props} />
       </RerunFrame>

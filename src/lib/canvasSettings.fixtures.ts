@@ -1,68 +1,65 @@
 /**
- * COMPOSED. The server serves no canvas settings route yet (names PROPOSED by Lane 1, step 5), and
- * `resolved_intent.settings` / `controls` are composed here from #666 sections 9.3 and 17.
+ * COMPOSED. The server serves no canvas settings route yet (17.8.1 names are PROPOSED), so the SERVED
+ * body B and the `controls` block are composed here from #666 sections 9.3, 17 and 17.8.1.
  *
- * Referents, params, kinds and values are INVENTED (`urn:test:class/A`, `alpha`, `a1`, ...) so no
- * expectation can be satisfied by a real program, measure or period name. The same invented param
- * NAME is used for different referents on purpose (c1 / c3), to prove names play no part.
+ * Referents, params, kinds and values are INVENTED (`urn:x:A`, `alpha`, `a1`, ...) so no expectation
+ * can be satisfied by a real program, measure or period name. The helpers return the RAW wire
+ * (snake_case), which the readers under test coerce.
  */
+import { readControls, type AnswerControls } from "@/lib/answerControls";
 
-export const REF_A = "urn:test:class/A";
-export const REF_B = "urn:test:class/B";
+export const REF_A = "urn:x:A";
+export const REF_B = "urn:x:B";
 
-export interface ParamSpec {
-  name: string;
-  /** A full-URI string as served today; `{class: ...}` and the non-class forms are the page's terms. */
-  referent?: unknown;
-  kind?: string;
-  label?: string;
-  value?: string;
-  /** Option values; each is labelled from `labels` or "Label <value>". */
-  options?: string[];
-  labels?: Record<string, string>;
-  search?: boolean;
-}
+type Raw = Record<string, unknown>;
 
-export function card(id: string, specs: ParamSpec[]) {
-  const settings: Record<string, unknown> = {};
-  const params = specs.map((p) => {
-    const label = p.label ?? `Label ${p.name}`;
-    const value = p.value ?? p.options?.[0] ?? "";
-    const valueLabel = p.labels?.[value] ?? `Label ${value}`;
-    settings[p.name] = { ...(p.referent !== undefined ? { referent: p.referent } : {}), kind: p.kind ?? "one", label, value, value_label: valueLabel };
-    return {
-      name: p.name, label, kind: p.kind ?? "one", value, value_label: valueLabel, source: "spoken",
-      ...(p.search ? { search: true } : { options: (p.options ?? []).map((o) => ({ value: o, label: p.labels?.[o] ?? `Label ${o}` })) }),
-    };
-  });
-  const artifact = {
-    id, status: "complete", question_text: `question ${id}`, summary: "", routing: undefined,
-    rendered_output: { components: [] }, resolved_intent: { settings }, created_at: 1, watermark: 0,
+/** A served setting, raw. Defaults: set to `a1` of `a1`/`a2`/`a3`, labelled. */
+export function servedSetting(partial: Raw = {}): Raw {
+  return {
+    referent: REF_A,
+    kind: "one",
+    label: "Alpha",
+    value: "a1",
+    value_label: "Alpha one",
+    offered: [
+      { value: "a1", label: "Alpha one" },
+      { value: "a2", label: "Alpha two" },
+      { value: "a3", label: "Alpha three" },
+    ],
+    ...partial,
   };
-  const controls = { of: id, measure: "verb-x", measure_version: "1.0", params, rerun: "allowed" };
-  return { id, artifact, controls };
 }
 
-const L = { a1: "Alpha one", a2: "Alpha two", a3: "Alpha three", a4: "Alpha four" };
+/** A served card entry, raw. Defaults: an affected-by-parameter card that finished `applied`. */
+export function servedCard(partial: Raw = {}): Raw {
+  const item = (partial.item_id as string | undefined) ?? "i1";
+  return {
+    item_id: item,
+    head: `${item}-head`,
+    pending: null,
+    deadline_ms: null,
+    applied_as: "parameter",
+    landed_on: "alpha",
+    outcome: "applied",
+    reason: "",
+    trace_id: "",
+    ...partial,
+  };
+}
 
-/** c1 and c2 share (A, one) under DIFFERENT names; c6 is a third member. Options intersect to a2, a3. */
-export const c1 = () => card("c1", [{ name: "alpha", referent: REF_A, label: "Alpha", options: ["a1", "a2", "a3"], labels: L }]);
-export const c2 = () => card("c2", [{ name: "beta", referent: REF_A, label: "Beta", options: ["a2", "a3", "a4"], labels: { ...L, a2: "Beta two" } }]);
-export const c6 = () => card("c6", [{ name: "zeta", referent: REF_A, options: ["a2", "a3"], labels: L }]);
-/** Same param NAME as c1, a different referent: never a member of (A, one). */
-export const c3 = () => card("c3", [{ name: "alpha", referent: REF_B, options: ["a1", "a2"], labels: L }]);
-/** No referent: never global. */
-export const c4 = () => card("c4", [{ name: "gamma", options: ["a1", "a2"], labels: L }]);
-/** Two params of (A, one): not a member. */
-export const c5 = () => card("c5", [
-  { name: "delta", referent: REF_A, options: ["a2", "a3"], labels: L },
-  { name: "epsilon", referent: REF_A, options: ["a2", "a3"], labels: L },
-]);
-/** Same referent, a different kind: its own group. */
-export const cMany = (id: string) => card(id, [{ name: "mm", referent: REF_A, kind: "many", options: ["a1", "a2"], labels: L }]);
-/** Draws (A, one) as a search. */
-export const cSearch = () => card("c7", [{ name: "sss", referent: REF_A, search: true, value: "a2" }]);
-/** Options disjoint from c1's. */
-export const cDisjoint = () => card("c8", [{ name: "ddd", referent: REF_A, options: ["z8", "z9"] }]);
-/** Declares nothing the canvas sets. */
-export const cOther = () => card("c9", [{ name: "other", referent: "urn:test:class/Z", options: ["a1", "a2"], labels: L }]);
+/** Body B, raw. */
+export function servedState(partial: Raw = {}): Raw {
+  return { setting_version: 1, settings: [servedSetting()], cards: [servedCard()], ...partial };
+}
+
+/** A `controls` block as `readControls` returns it, with the given params and dimensions. */
+export function controlsWith(a: { params?: Raw[]; dimensions?: Raw[]; of?: string }): AnswerControls {
+  return readControls({
+    of: a.of ?? "x",
+    measure: "verb-x",
+    measure_version: "1.0",
+    params: (a.params ?? []).map((p) => ({ kind: "one", ...p })),
+    dimensions: a.dimensions ?? [],
+    rerun: "allowed",
+  })!;
+}

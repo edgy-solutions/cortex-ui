@@ -33,6 +33,14 @@ export interface ControlParam {
   referent?: unknown;
 }
 
+/** One served output dimension (17.8.1 item 4). `refers_to` is passed through untouched. */
+export interface ControlDimension {
+  dimension: string;
+  label: string | null;
+  refers_to: unknown;
+  uses: string[];
+}
+
 export interface AnswerControls {
   of: string;
   measure: string;
@@ -40,6 +48,7 @@ export interface AnswerControls {
   params: ControlParam[];
   /** "allowed", or the server's reason sentence. Read it with `rerunAllowed`. */
   rerun: unknown;
+  dimensions: ControlDimension[];
 }
 
 /** The body of a re-run. No `filters`, `measure` or `verb` key in step 2. */
@@ -56,7 +65,19 @@ export function readControls(raw: unknown): AnswerControls | undefined {
   if (!isRecord(raw) || !Array.isArray(raw.params)) return undefined;
   // An entry that is not a record with a string name cannot be drawn or sent; it is left out.
   const params = raw.params.filter((p): p is ControlParam => isRecord(p) && typeof p.name === "string" && typeof p.kind === "string");
-  return { of: str(raw.of), measure: str(raw.measure), measure_version: str(raw.measure_version), params, rerun: raw.rerun };
+  const dimensions: ControlDimension[] = [];
+  if (Array.isArray(raw.dimensions)) {
+    for (const d of raw.dimensions) {
+      if (!isRecord(d) || typeof d.dimension !== "string" || d.dimension === "") continue;
+      dimensions.push({
+        dimension: d.dimension,
+        label: typeof d.label === "string" ? d.label : null,
+        refers_to: d.refers_to,
+        uses: Array.isArray(d.uses) ? d.uses.filter((u): u is string => typeof u === "string") : [],
+      });
+    }
+  }
+  return { of: str(raw.of), measure: str(raw.measure), measure_version: str(raw.measure_version), params, rerun: raw.rerun, dimensions };
 }
 
 export type Drawn = { as: "select" } | { as: "search" } | { as: "text"; why: string };

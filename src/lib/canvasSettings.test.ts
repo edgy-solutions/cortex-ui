@@ -1,80 +1,17 @@
-/** The pure canvas-settings rules. Fixtures are COMPOSED (`canvasSettings.fixtures.ts`); expectations are literals. */
+/** The pure canvas-settings rules. Expectations are literals; fixtures are COMPOSED (`canvasSettings.fixtures.ts`). */
 import { describe, it, expect } from "vitest";
 import {
-  barOptions, buildCanvasChange, canvasCardView, canvasHead, canvasProgress, classOf, deriveGlobals, formatLimit,
-  noResultSentence, normalizeOutcome, NOT_OFFERED_TEXT, settingLabel, valueLabel,
+  cardPhase, canvasCardView, canvasProgress, caseSetting, classOf, formatLimit, noResultSentence, normalizeOutcome,
+  notOfferedSentence, NOT_OFFERED_GENERIC, NOT_OFFERED_SENTENCE, setSettings, shownValue,
 } from "@/lib/canvasSettings";
-import { readCanvasAdmission } from "@/lib/canvasTransport";
-import { readControls } from "@/lib/answerControls";
-import { c1, c2, c3, c4, c5, c6, card, cDisjoint, cMany, cSearch, REF_A, REF_B } from "@/lib/canvasSettings.fixtures";
+import { readCanvasState, type ServedCard, type ServedSetting } from "@/lib/canvasTransport";
+import { controlsWith, REF_A, REF_B, servedCard, servedSetting, servedState } from "@/lib/canvasSettings.fixtures";
 
-const input = (...cs: ReturnType<typeof c1>[]) => cs.map((c) => ({ answerId: c.id, settings: (c.artifact.resolved_intent as { settings: unknown }).settings }));
-const ctl = (...cs: ReturnType<typeof c1>[]) => Object.fromEntries(cs.map((c) => [c.id, readControls(c.controls)]));
+const card = (p: Record<string, unknown> = {}): ServedCard => readCanvasState(servedState({ cards: [servedCard(p)] }))!.cards[0]!;
+const setting = (p: Record<string, unknown> = {}): ServedSetting => readCanvasState(servedState({ settings: [servedSetting(p)] }))!.settings[0]!;
 
-describe("deriveGlobals", () => {
-  it("two cards sharing referent and kind make one setting, whatever the param names", () => {
-    const g = deriveGlobals(input(c1(), c2()));
-    expect(g).toHaveLength(1);
-    expect(g[0]!.referent).toBe(REF_A);
-    expect(g[0]!.members.map((m) => [m.answerId, m.param])).toEqual([["c1", "alpha"], ["c2", "beta"]]);
-  });
-  it("the same param name on a different referent is not a match", () => {
-    expect(deriveGlobals(input(c1(), c3()))).toEqual([]);
-  });
-  it("a param with no referent is never global", () => {
-    expect(deriveGlobals(input(c4(), c4()))).toEqual([]);
-    const four = { ...c4(), id: "c4b" };
-    expect(deriveGlobals([...input(c4()), { answerId: "c4b", settings: (four.artifact.resolved_intent as { settings: unknown }).settings }])).toEqual([]);
-  });
-  it("one card with two params of one referent and kind is one card, not two members", () => {
-    expect(deriveGlobals(input(c5()))).toEqual([]);
-    expect(deriveGlobals(input(c5(), c1()))).toEqual([]);
-  });
-  it("a card that carries two such params is not a member even beside two real members", () => {
-    const g = deriveGlobals(input(c1(), c2(), c5()));
-    expect(g[0]!.members.map((m) => m.answerId)).toEqual(["c1", "c2"]);
-  });
-  it("the same kind on another referent, or another kind on the same referent, is its own group", () => {
-    const g = deriveGlobals(input(c1(), c2(), cMany("m1"), cMany("m2")));
-    expect(g.map((x) => x.kind).sort()).toEqual(["many", "one"]);
-  });
-  it("the same answer listed twice counts once", () => {
-    expect(deriveGlobals([...input(c1()), ...input(c1())])).toEqual([]);
-  });
-  it("garbage settings are ignored", () => {
-    expect(deriveGlobals([{ answerId: "x", settings: "no" }, { answerId: "y", settings: { p: 3 } }, { answerId: "z", settings: null }])).toEqual([]);
-  });
-});
-
-/** The page's `refers_to` terms: matched BY CLASS; an attribute, a value or no class stays on its card. */
+/** The page's `refers_to` terms: only the two class shapes name a class (the deriveGlobals arms went with the matcher). */
 describe("deriveGlobals matches by class", () => {
-  const one = (id: string, referent: unknown, name = "p") => card(id, [{ name, referent, options: ["a1", "a2"] }]);
-  const pair = (r: unknown) => deriveGlobals(input(one("x1", r), one("x2", r, "q")));
-
-  it("a class named as {class} and the same class as a full URI are one setting, keyed by the class", () => {
-    const g = deriveGlobals(input(one("x1", { class: REF_A }), one("x2", REF_A, "q")));
-    expect(g).toHaveLength(1);
-    expect(g[0]!.referent).toBe(REF_A);
-    expect(g[0]!.members.map((m) => [m.answerId, m.param])).toEqual([["x1", "p"], ["x2", "q"]]);
-  });
-  it("two {class} declarations of one class match; of two classes do not", () => {
-    expect(pair({ class: REF_B }).map((x) => x.referent)).toEqual([REF_B]);
-    expect(deriveGlobals(input(one("x1", { class: REF_A }), one("x2", { class: REF_B })))).toEqual([]);
-  });
-  it("an attribute and a value stay on their cards, bare or wrapped", () => {
-    expect(pair("attribute")).toEqual([]);
-    expect(pair("value")).toEqual([]);
-    expect(pair({ class: "attribute" })).toEqual([]);
-  });
-  it("a short name is not a class: the page names every class by its full URI", () => {
-    expect(pair("ClassA")).toEqual([]);
-    expect(pair({ class: "ClassA" })).toEqual([]);
-  });
-  it("an empty or malformed class names none", () => {
-    for (const r of ["", " ", "urn: spaced", "urn:x y", " urn:x", "1urn:x", {},{ class: "" }, { class: { class: REF_A } }, { klass: REF_A }, [REF_A], 7, null]) {
-      expect(pair(r), JSON.stringify(r)).toEqual([]);
-    }
-  });
   it("classOf: the two shapes that name a class, and nothing else", () => {
     expect(classOf(REF_A)).toBe(REF_A);
     expect(classOf({ class: REF_B })).toBe(REF_B);
@@ -83,106 +20,136 @@ describe("deriveGlobals matches by class", () => {
   });
 });
 
-describe("barOptions", () => {
-  const g = () => deriveGlobals(input(c1(), c2(), c6()))[0]!;
-  it("offers the values every member allows, labelled by the first member", () => {
-    const o = barOptions(g(), ctl(c1(), c2(), c6()));
-    expect(o).toEqual({ offered: true, options: [{ value: "a2", label: "Alpha two" }, { value: "a3", label: "Alpha three" }] });
-  });
-  it("is not offered when a member's controls were not read", () => {
-    expect(barOptions(g(), ctl(c1(), c2()))).toEqual({ offered: false, why: "no_options_read" });
-  });
-  it("is not offered when a member draws a search", () => {
-    const gg = deriveGlobals(input(c1(), cSearch()))[0]!;
-    expect(barOptions(gg, ctl(c1(), cSearch()))).toEqual({ offered: false, why: "not_a_select" });
-  });
-  it("is not offered when no value fits every card", () => {
-    const gg = deriveGlobals(input(c1(), cDisjoint()))[0]!;
-    expect(barOptions(gg, ctl(c1(), cDisjoint()))).toEqual({ offered: false, why: "no_common_value" });
-    expect(NOT_OFFERED_TEXT.no_common_value).toMatch(/no value fits every card/);
-  });
-  it("labels the setting from the first member that serves one", () => {
-    expect(settingLabel(g())).toBe("Alpha");
-    expect(valueLabel(g(), ctl(c1(), c2(), c6()), "a4")).toBe("Alpha four");
-    expect(valueLabel(g(), ctl(c1(), c2(), c6()), "unserved")).toBe("unserved");
-  });
-});
 
-describe("buildCanvasChange", () => {
-  const cur = [{ referent: REF_A, kind: "one", value: "a2" }, { referent: REF_B, kind: "one", value: "a1" }];
-  it("sends the whole set with the change replacing its entry", () => {
-    const r = buildCanvasChange({ canvasId: "cv", current: cur, change: { referent: REF_A, kind: "one", value: "a3" }, settingVersion: 4, answerIds: ["c1", "c2", "c1"] });
-    expect(r.settings).toEqual([{ referent: REF_A, kind: "one", value: "a3" }, { referent: REF_B, kind: "one", value: "a1" }]);
-    expect(r.settingVersion).toBe(4);
-    expect(r.answerIds).toEqual(["c1", "c2"]);
-  });
-  it("adds a setting the set did not have", () => {
-    const r = buildCanvasChange({ canvasId: "cv", current: [], change: { referent: REF_A, kind: "one", value: "a3" }, settingVersion: 0, answerIds: ["c1"] });
-    expect(r.settings).toHaveLength(1);
-  });
-  it("with no change sends the set as it is", () => {
-    expect(buildCanvasChange({ canvasId: "cv", current: cur, settingVersion: 2, answerIds: ["c1"] }).settings).toEqual(cur);
-  });
-});
-
-describe("outcomes and progress", () => {
+describe("outcomes and wait sentences", () => {
   it("an unknown or missing outcome is value_refused", () => {
     expect(normalizeOutcome("novel")).toBe("value_refused");
     expect(normalizeOutcome(undefined)).toBe("value_refused");
     expect(normalizeOutcome(7)).toBe("value_refused");
     for (const o of ["applied", "measure_refused", "failed"]) expect(normalizeOutcome(o)).toBe(o);
   });
-  it("counts applied as results land, and names the cards that did not take it", () => {
-    const entries = [
-      { answerId: "c1", admitted: true }, { answerId: "c2", admitted: true },
-      { answerId: "c3", admitted: true }, { answerId: "c4", admitted: false, outcome: "value_refused" },
-    ];
-    expect(canvasProgress(entries, {})).toEqual({ updated: 1, applied: 0, of: 4, notApplied: ["c4"] });
-    expect(canvasProgress(entries, { c1: "applied", c2: "failed" })).toEqual({ updated: 3, applied: 1, of: 4, notApplied: ["c2", "c4"] });
-    expect(canvasProgress(entries, { c1: "applied", c2: "applied", c3: "novel" })).toEqual({ updated: 4, applied: 2, of: 4, notApplied: ["c3", "c4"] });
-  });
-});
-
-describe("canvasCardView", () => {
-  const globals = () => deriveGlobals(input(c1(), c2(), c6()));
-  const set = [{ referent: REF_A, kind: "one", value: "a3" }, { referent: REF_B, kind: "one", value: "a1" }];
-  it("a member holds the canvas value read-only under its own param key", () => {
-    const v = canvasCardView("c2", globals(), set, ctl(c1(), c2(), c6()));
-    expect(v.fromCanvas).toEqual({ beta: { label: "Alpha", valueLabel: "Alpha three" } });
-    expect(v.notUsed).toEqual([]);
-  });
-  it("a card that is not a member is told the setting is not used", () => {
-    expect(canvasCardView("c3", globals(), set, ctl(c1(), c2(), c6())).notUsed).toEqual(["Alpha"]);
-  });
-  it("an unset global changes nothing on the card", () => {
-    expect(canvasCardView("c1", globals(), [], ctl(c1(), c2(), c6()))).toEqual({ fromCanvas: {}, notUsed: [] });
-  });
-});
-
-describe("canvasHead", () => {
-  it("follows the chain on this canvas only, newest last", () => {
-    const of = { n1: "base", n2: "n1", x1: "base" };
-    expect(canvasHead("base", "cv", { n1: "cv", n2: "cv" }, of)).toBe("n2");
-    expect(canvasHead("base", "other", { n1: "cv", n2: "cv" }, of)).toBe("base");
-    expect(canvasHead("base", "cv", { n1: "cv", x1: "cv" }, of)).toBe("x1");
-  });
-  it("survives a cycle", () => {
-    expect(canvasHead("a", "cv", { b: "cv", a: "cv" }, { b: "a", a: "b" })).toBe("b");
-  });
-});
-
-describe("wait sentences and admissions", () => {
   it("names the server's limit, or says it named none", () => {
     expect(formatLimit(125000)).toBe("2:05");
     expect(noResultSentence(125000)).toBe("No result arrived before the server's limit (2:05).");
     expect(noResultSentence(null)).toBe("cortex stopped waiting after 10:00; the server named no limit.");
   });
-  it("reads a 200, a stale 409, a refusal and a failure by shape", () => {
-    const ok = readCanvasAdmission({ setting_version: 3, admissions: [{ answer_id: "c1", admitted: true, new_answer_id: "n1", deadline_ms: 5000, trace_id: "t1" }] });
-    expect(ok).toMatchObject({ kind: "admitted", settingVersion: 3, entries: [{ answerId: "c1", admitted: true, newAnswerId: "n1", deadlineMs: 5000, traceId: "t1" }] });
-    const stale = readCanvasAdmission({ detail: { error: "setting_version_stale", setting_version: 7, settings: [{ referent: REF_A, kind: "one", value: "a2" }] } }, 409);
-    expect(stale).toEqual({ kind: "conflict", current: { settingVersion: 7, settings: [{ referent: REF_A, kind: "one", value: "a2" }] } });
-    expect(readCanvasAdmission({ detail: "no" }, 422).kind).toBe("refused");
-    expect(readCanvasAdmission("garbage").kind).toBe("failed");
+});
+
+describe("cardPhase (17.8.1 item 7)", () => {
+  it("pending is running", () => expect(cardPhase(card({ pending: "p", outcome: undefined }))).toBe("running"));
+  it("an outcome is finished", () => expect(cardPhase(card({ outcome: "applied" }))).toBe("finished"));
+  it("no outcome on a parameter or filter card is not_applied", () => {
+    expect(cardPhase(card({ outcome: undefined, applied_as: "parameter" }))).toBe("not_applied");
+    expect(cardPhase(card({ outcome: undefined, applied_as: "filter" }))).toBe("not_applied");
+  });
+  it("no outcome on an unaffected card is unaffected", () => expect(cardPhase(card({ outcome: undefined, applied_as: "unaffected" }))).toBe("unaffected"));
+  it("pending wins over an outcome", () => expect(cardPhase(card({ pending: "p", outcome: "applied" }))).toBe("running"));
+  it("an outcome with applied_as unaffected is still finished", () => expect(cardPhase(card({ outcome: "applied", applied_as: "unaffected" }))).toBe("finished"));
+  it("no outcome and an unknown applied_as is unaffected", () => expect(cardPhase(card({ outcome: undefined, applied_as: "dimension" }))).toBe("unaffected"));
+});
+
+describe("notOfferedSentence", () => {
+  it("three codes give three distinct sentences, equal to the table", () => {
+    const got = (["options_not_read", "search", "no_shared_value"] as const).map((c) => notOfferedSentence(c));
+    expect(new Set(got).size).toBe(3);
+    expect(got).toEqual([NOT_OFFERED_SENTENCE.options_not_read, NOT_OFFERED_SENTENCE.search, NOT_OFFERED_SENTENCE.no_shared_value]);
+    expect(got[1]).toBe("not offered: a card draws this as a search");
+  });
+  it("an unknown, missing or prototype-named code is the generic sentence", () => {
+    for (const c of ["novel", undefined, "", "toString", "__proto__", "constructor", "hasOwnProperty"]) expect(notOfferedSentence(c), String(c)).toBe(NOT_OFFERED_GENERIC);
+  });
+});
+
+describe("caseSetting (display only)", () => {
+  const A = setting({ referent: REF_A, kind: "one", label: "Alpha", value: "a1" });
+  const B = setting({ referent: REF_B, kind: "one", label: "Beta", value: "b1", value_label: "Beta one" });
+  const unsetA2 = setting({ referent: REF_A, kind: "many", value: null, value_label: null });
+  const ctl = controlsWith({
+    params: [{ name: "alpha", referent: REF_A, kind: "one" }, { name: "kk", referent: REF_B, kind: "one" }],
+    dimensions: [{ dimension: "dim", refers_to: { class: REF_B }, uses: [] }],
+  });
+
+  it("parameter: found by the param's class and kind", () => {
+    expect(caseSetting(card({ applied_as: "parameter", landed_on: "alpha" }), [B, A], ctl)).toBe(A);
+    expect(caseSetting(card({ applied_as: "parameter", landed_on: "kk" }), [A, B], ctl)).toBe(B);
+  });
+  it("parameter: same class but another kind falls to the single-set fallback, or null with two set", () => {
+    const ctlMany = controlsWith({ params: [{ name: "alpha", referent: REF_A, kind: "many" }] });
+    expect(caseSetting(card({ landed_on: "alpha" }), [A], ctlMany)).toBe(A);
+    expect(caseSetting(card({ landed_on: "alpha" }), [A, B], ctlMany)).toBeNull();
+  });
+  it("filter: found by the dimension's refers_to class", () => {
+    expect(caseSetting(card({ applied_as: "filter", landed_on: "dim" }), [A, B], ctl)).toBe(B);
+  });
+  it("unset settings are ignored", () => {
+    expect(setSettings([A, unsetA2, B])).toEqual([A, B]);
+    expect(caseSetting(card({ landed_on: "zzz" }), [unsetA2, B], ctl)).toBe(B);
+    expect(caseSetting(card({ landed_on: "alpha" }), [unsetA2], ctl)).toBeNull();
+  });
+  it("two set and no controls is null; one set and no controls is that one", () => {
+    expect(caseSetting(card(), [A, B], undefined)).toBeNull();
+    expect(caseSetting(card(), [A], undefined)).toBe(A);
+    expect(caseSetting(card(), [A, unsetA2], undefined)).toBe(A);
+  });
+  it("shownValue: the label, else the value, else empty", () => {
+    expect(shownValue(B)).toBe("Beta one");
+    expect(shownValue(setting({ value_label: "" }))).toBe("a1");
+    expect(shownValue(unsetA2)).toBe("");
+  });
+});
+
+describe("canvasProgress", () => {
+  const cards = readCanvasState(
+    servedState({
+      cards: [
+        servedCard({ item_id: "run", pending: "p1", outcome: undefined }),
+        servedCard({ item_id: "exp", pending: "p2", outcome: undefined }),
+        servedCard({ item_id: "ok", outcome: "applied" }),
+        servedCard({ item_id: "vr", outcome: "value_refused" }),
+        servedCard({ item_id: "ny", outcome: undefined }),
+        servedCard({ item_id: "un", outcome: undefined, applied_as: "unaffected" }),
+        servedCard({ item_id: "unf", outcome: "applied", applied_as: "unaffected" }),
+      ],
+    }),
+  )!.cards;
+  it("counts the affected cards only, with expired ones settled and not applied", () => {
+    expect(canvasProgress(cards, { p2: true })).toEqual({ of: 5, running: 1, settled: 3, applied: 1, notApplied: ["exp", "vr"], notYet: 1 });
+  });
+  it("with nothing expired the pending one is still running", () => {
+    expect(canvasProgress(cards, {})).toEqual({ of: 5, running: 2, settled: 2, applied: 1, notApplied: ["vr"], notYet: 1 });
+  });
+  it("an empty list is all zero", () => {
+    expect(canvasProgress([], {})).toEqual({ of: 0, running: 0, settled: 0, applied: 0, notApplied: [], notYet: 0 });
+  });
+});
+
+describe("canvasCardView", () => {
+  const A = setting({ referent: REF_A, kind: "one", label: "Alpha", value: "a2", value_label: "Alpha two" });
+  const B = setting({ referent: REF_B, kind: "one", label: "Beta", value: "b1", value_label: "Beta one" });
+  const ctl = controlsWith({ params: [{ name: "alpha", referent: REF_A, kind: "one" }], dimensions: [{ dimension: "dim", refers_to: REF_B, uses: [] }] });
+
+  it("fromCanvas for a finished, applied parameter card", () => {
+    expect(canvasCardView(card({ landed_on: "alpha" }), [A, B], ctl)).toEqual({ fromCanvas: { alpha: { label: "Alpha", valueLabel: "Alpha two", as: "parameter" } }, notUsed: [] });
+  });
+  it("fromCanvas for a finished, applied filter card", () => {
+    expect(canvasCardView(card({ applied_as: "filter", landed_on: "dim" }), [A, B], ctl)).toEqual({ fromCanvas: { dim: { label: "Beta", valueLabel: "Beta one", as: "filter" } }, notUsed: [] });
+  });
+  it("not for running, not_applied or value_refused", () => {
+    expect(canvasCardView(card({ pending: "p", outcome: undefined }), [A], ctl)).toBeUndefined();
+    expect(canvasCardView(card({ outcome: undefined }), [A], ctl)).toBeUndefined();
+    expect(canvasCardView(card({ outcome: "value_refused" }), [A], ctl)).toBeUndefined();
+    expect(canvasCardView(card({ outcome: "measure_refused" }), [A], ctl)).toBeUndefined();
+  });
+  it("not when the case does not resolve or landed_on is missing", () => {
+    expect(canvasCardView(card({ landed_on: "alpha" }), [A, B], undefined)).toBeUndefined();
+    expect(canvasCardView(card({ landed_on: "" }), [A], ctl)).toBeUndefined();
+  });
+  it("notUsed: an unaffected card with exactly one set setting", () => {
+    expect(canvasCardView(card({ outcome: undefined, applied_as: "unaffected" }), [A], ctl)).toEqual({ fromCanvas: {}, notUsed: ["Alpha"] });
+    expect(canvasCardView(card({ outcome: undefined, applied_as: "unaffected" }), [setting({ label: "", value: "a1" })], ctl)!.notUsed).toEqual([REF_A]);
+  });
+  it("notUsed: not with two set, and not when the only one is unset", () => {
+    expect(canvasCardView(card({ outcome: undefined, applied_as: "unaffected" }), [A, B], ctl)).toBeUndefined();
+    expect(canvasCardView(card({ outcome: undefined, applied_as: "unaffected" }), [setting({ value: null })], ctl)).toBeUndefined();
   });
 });

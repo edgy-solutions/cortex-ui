@@ -1,42 +1,16 @@
 /**
  * canvasSettings — the pure side of the canvas settings bar (#666 17, `canvasSettings` flag).
  *
- * Nothing here talks to the network or the store. A canvas setting is DERIVED, never listed: a
- * parameter is one when two or more DISTINCT cards declare a parameter of the same CLASS (its
- * `referent`, read by `classOf`) AND the same `kind` (#666 17.2; the server's `canvas_setting` row is
- * keyed the same way, 17.4.2), read from each card's `resolved_intent.settings`. Parameter names play
- * no part in the match, and cortex holds no list of measures, kinds, groups or params.
- *
- * A card's output DIMENSIONS are not read yet. The page's canvas line covers them, but nothing serves
- * them: the envelope that states them is fin's step-3 work, and the canvas route (step 5) does not yet
- * say what it sends for a dimension. They join through `classOf` once both are served.
+ * The SERVER matches canvas settings to cards (a card's parameter of that class, else "is one of" on a
+ * filterable dimension of that class, else unaffected; 17.8.1, confirmed by the architect 2026-12-05).
+ * Cortex matches nothing: it draws the bar and every card from what the server serves. `classOf` only
+ * LABELS the server's case; it never decides one. Nothing here talks to the network or the store, and
+ * cortex holds no list of measures, kinds, groups or params.
  */
-import { drawAs, optionsOf, type AnswerControls, type ControlOption, type RerunOutcome } from "@/lib/answerControls";
-import type { CanvasAdmissionEntry, CanvasChangeRequest, CanvasSetting } from "@/lib/canvasTransport";
-
-export type { CanvasSetting };
+import type { AnswerControls, RerunOutcome } from "@/lib/answerControls";
+import type { ServedCard, ServedSetting } from "@/lib/canvasTransport";
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
-
-/** One card on the canvas: the answer it draws and that answer's `resolved_intent.settings`. */
-export interface CardInput {
-  answerId: string;
-  settings: unknown;
-}
-
-export interface GlobalMember {
-  answerId: string;
-  /** The key this card's `settings` serves the param under (used only to find that card's own `controls` entry). */
-  param: string;
-  label?: string;
-}
-
-export interface GlobalSetting {
-  referent: string;
-  kind: string;
-  /** In canvas order. */
-  members: GlobalMember[];
-}
 
 /** A pair key that cannot collide and stays printable: it is also a DOM attribute value. */
 const pairKey = (a: string, b: string): string => JSON.stringify([a, b]);
@@ -58,104 +32,12 @@ const ABSOLUTE_URI = /^[A-Za-z][A-Za-z0-9+.-]*:\S+$/;
  * string (a parameter's `referent`, as served today) and `{class: <full URI>}`. Everything else names
  * none and stays on its card: `attribute`, `value`, absent, `""`, a short name, or any other object.
  * A form nobody has thought of yet falls on that side by default.
+ *
+ * Step 5: display only — it labels the server's case, it never matches.
  */
 export function classOf(ref: unknown): string | null {
   const v = isRecord(ref) ? ref.class : ref;
   return typeof v === "string" && ABSOLUTE_URI.test(v) ? v : null;
-}
-
-/**
- * The canvas's global settings. A parameter that refers to no class is never global (this is also why
- * group-by, which has no class referent, never is: no name is special-cased here). A card that
- * declares TWO params with the same referent and kind is NOT a member of that setting: cortex
- * cannot choose between them, so it keeps both on the card's own controls.
- */
-export function deriveGlobals(cards: readonly CardInput[]): GlobalSetting[] {
-  const byKey = new Map<string, { referent: string; kind: string; perCard: Map<string, GlobalMember[]> }>();
-  const seen = new Set<string>();
-  for (const c of cards) {
-    if (seen.has(c.answerId)) continue;
-    seen.add(c.answerId);
-    if (!isRecord(c.settings)) continue;
-    for (const [param, raw] of Object.entries(c.settings)) {
-      if (!isRecord(raw)) continue;
-      const referent = classOf(raw.referent);
-      const { kind } = raw;
-      if (referent === null || typeof kind !== "string" || kind === "") continue;
-      const k = settingKey(referent, kind);
-      let g = byKey.get(k);
-      if (!g) byKey.set(k, (g = { referent, kind, perCard: new Map() }));
-      const list = g.perCard.get(c.answerId) ?? [];
-      list.push({ answerId: c.answerId, param, ...(typeof raw.label === "string" && raw.label !== "" ? { label: raw.label } : {}) });
-      g.perCard.set(c.answerId, list);
-    }
-  }
-  const out: GlobalSetting[] = [];
-  for (const g of byKey.values()) {
-    const members = [...g.perCard.values()].filter((l) => l.length === 1).map((l) => l[0]!);
-    if (members.length >= 2) out.push({ referent: g.referent, kind: g.kind, members });
-  }
-  return out;
-}
-
-export type NotOfferedWhy = "no_options_read" | "not_a_select" | "no_common_value";
-export type BarOptions = { offered: true; options: ControlOption[] } | { offered: false; why: NotOfferedWhy };
-
-/** The fixed sentence a bar shows for a setting it cannot offer. */
-export const NOT_OFFERED_TEXT: Record<NotOfferedWhy, string> = {
-  no_options_read: "not offered: a card's options were not read",
-  not_a_select: "not offered: a card draws this as a search or text",
-  no_common_value: "not offered: no value fits every card",
-};
-
-/**
- * Only values every member's options read allows. A member with no `controls` (or no such param), a
- * `search` or `text` param, or an empty intersection means the setting is shown and not offered.
- * An option's label is the one the first member (canvas order) serves for that value.
- */
-export function barOptions(g: GlobalSetting, controlsByAnswer: Readonly<Record<string, AnswerControls | undefined>>): BarOptions {
-  const lists: ControlOption[][] = [];
-  for (const m of g.members) {
-    const p = controlsByAnswer[m.answerId]?.params.find((x) => x.name === m.param);
-    if (!p) return { offered: false, why: "no_options_read" };
-    if (drawAs(p).as !== "select") return { offered: false, why: "not_a_select" };
-    lists.push(optionsOf(p));
-  }
-  const [first, ...rest] = lists;
-  const options = (first ?? []).filter((o) => rest.every((l) => l.some((x) => x.value === o.value)));
-  if (options.length === 0) return { offered: false, why: "no_common_value" };
-  return { offered: true, options };
-}
-
-/** The setting's label: the first member that serves one, else that card's param key. */
-export function settingLabel(g: GlobalSetting): string {
-  return g.members.find((m) => m.label)?.label ?? g.members[0]?.param ?? "";
-}
-
-/** The value's label as the first member serves it (cortex makes none); the value itself when none is served. */
-export function valueLabel(g: GlobalSetting, controlsByAnswer: Readonly<Record<string, AnswerControls | undefined>>, value: string): string {
-  for (const m of g.members) {
-    const p = controlsByAnswer[m.answerId]?.params.find((x) => x.name === m.param);
-    const o = p ? optionsOf(p).find((x) => x.value === value) : undefined;
-    if (o) return o.label;
-  }
-  return value;
-}
-
-/**
- * The ONE request of a bar change: the canvas, the WHOLE set (every set setting, with `change`
- * replacing its entry or joining), the version the bar was read at, and each answer id once.
- */
-export function buildCanvasChange(a: {
-  canvasId: string;
-  current: readonly CanvasSetting[];
-  change?: CanvasSetting;
-  settingVersion: number;
-  answerIds: readonly string[];
-}): CanvasChangeRequest {
-  const merged = a.current.map((s) => (a.change && s.referent === a.change.referent && s.kind === a.change.kind ? a.change : s));
-  if (a.change && !merged.includes(a.change)) merged.push(a.change);
-  return { canvasId: a.canvasId, settings: merged, settingVersion: a.settingVersion, answerIds: [...new Set(a.answerIds)] };
 }
 
 /** An unknown or missing outcome is `value_refused`: hiding is the safe default (#666 17.7 (2)). */
@@ -165,75 +47,121 @@ export function normalizeOutcome(raw: unknown): RerunOutcome {
   return OUTCOME_FALLBACK;
 }
 
-/** The outcome an entry has now: what landed, else the admission's own (a refusal at admission), else none yet. */
-export function outcomeOf(e: CanvasAdmissionEntry, landed: Readonly<Record<string, string>>): RerunOutcome | undefined {
-  if (landed[e.answerId] !== undefined) return normalizeOutcome(landed[e.answerId]);
-  if (!e.admitted) return normalizeOutcome(e.outcome);
-  return e.outcome !== undefined ? normalizeOutcome(e.outcome) : undefined;
+export type CardPhase = "running" | "finished" | "not_applied" | "unaffected";
+
+/** 17.8.1 item 7, row for row. `pending` wins over everything; an outcome refers only to the current version. */
+export function cardPhase(c: ServedCard): CardPhase {
+  if (c.pending !== null) return "running";
+  if (c.outcome !== undefined) return "finished";
+  if (c.appliedAs === "parameter" || c.appliedAs === "filter") return "not_applied";
+  return "unaffected";
+}
+
+export type NotOfferedCode = "options_not_read" | "search" | "no_shared_value";
+export const NOT_OFFERED_SENTENCE: Record<NotOfferedCode, string> = {
+  options_not_read: "not offered: a card's options were not read",
+  search: "not offered: a card draws this as a search",
+  no_shared_value: "not offered: no value fits every card",
+};
+export const NOT_OFFERED_GENERIC = "not offered";
+
+/** Each known code its own sentence; an unknown or missing code the generic one. Own-property lookup only
+ *  (so "toString"/"__proto__" are unknown codes, not prototype hits). */
+export function notOfferedSentence(code: string | undefined): string {
+  if (code !== undefined && Object.prototype.hasOwnProperty.call(NOT_OFFERED_SENTENCE, code)) return NOT_OFFERED_SENTENCE[code as NotOfferedCode];
+  return NOT_OFFERED_GENERIC;
+}
+
+/** The set settings: those with a value. */
+export function setSettings(settings: readonly ServedSetting[]): ServedSetting[] {
+  return settings.filter((s) => s.value !== null);
 }
 
 /**
- * "N of M updated" while running, "applied to N of M" after. `applied` counts APPLIED outcomes as
- * they land (`admitted` is only the ceiling). `notApplied` is every settled card that did not take it.
+ * Which set setting a card's served case is about — DISPLAY ONLY, it never decides a match.
+ * parameter: the card's controls param named `landedOn` -> classOf(param.referent) and param.kind -> the set setting
+ *   with that referent AND kind, if exactly one.
+ * filter: the card's controls dimension whose `dimension === landedOn` -> classOf(dimension.refers_to) -> the set
+ *   setting with that referent, if exactly one.
+ * Otherwise (no controls, no such row, zero or several candidates): the only set setting if exactly one is set,
+ *   else null.
  */
-export function canvasProgress(
-  entries: readonly CanvasAdmissionEntry[],
-  landed: Readonly<Record<string, string>>,
-): { updated: number; applied: number; of: number; notApplied: string[] } {
-  let updated = 0;
-  let applied = 0;
-  const notApplied: string[] = [];
-  for (const e of entries) {
-    const o = outcomeOf(e, landed);
-    if (o === undefined) continue;
-    updated++;
-    if (o === "applied") applied++;
-    else notApplied.push(e.answerId);
+export function caseSetting(c: ServedCard, settings: readonly ServedSetting[], controls: AnswerControls | undefined): ServedSetting | null {
+  const set = setSettings(settings);
+  if (controls && c.landedOn !== null) {
+    let found: ServedSetting[] | null = null;
+    if (c.appliedAs === "parameter") {
+      const p = controls.params.find((x) => x.name === c.landedOn);
+      const ref = p ? classOf(p.referent) : null;
+      if (p && ref !== null) found = set.filter((s) => s.referent === ref && s.kind === p.kind);
+    } else if (c.appliedAs === "filter") {
+      const d = controls.dimensions.find((x) => x.dimension === c.landedOn);
+      const ref = d ? classOf(d.refers_to) : null;
+      if (ref !== null) found = set.filter((s) => s.referent === ref);
+    }
+    if (found && found.length === 1) return found[0]!;
   }
-  return { updated, applied, of: entries.length, notApplied };
+  return set.length === 1 ? set[0]! : null;
 }
 
-/** What one card shows of the canvas's set settings. */
+export const shownValue = (s: ServedSetting): string => s.valueLabel ?? s.value ?? "";
+
+/**
+ * The bar's progress line, over the AFFECTED cards (appliedAs parameter|filter). `expired` = pending ids whose
+ * wait ran out (they count as settled and not applied).
+ */
+export function canvasProgress(
+  cards: readonly ServedCard[],
+  expired: Readonly<Record<string, true>>,
+): { of: number; running: number; settled: number; applied: number; notApplied: string[]; notYet: number } {
+  const out = { of: 0, running: 0, settled: 0, applied: 0, notApplied: [] as string[], notYet: 0 };
+  for (const c of cards) {
+    if (c.appliedAs === "unaffected") continue;
+    out.of++;
+    const phase = cardPhase(c);
+    if (phase === "running") {
+      if (c.pending !== null && expired[c.pending]) {
+        out.settled++;
+        out.notApplied.push(c.itemId);
+      } else out.running++;
+    } else if (phase === "finished") {
+      out.settled++;
+      if (normalizeOutcome(c.outcome) === "applied") out.applied++;
+      else out.notApplied.push(c.itemId);
+    } else if (phase === "not_applied") out.notYet++;
+  }
+  return out;
+}
+
+/** What a card's own Settings shows of the canvas. */
 export interface CanvasCardView {
-  /** The card's own param key -> the canvas value it holds, read-only. */
-  fromCanvas: Record<string, { label: string; valueLabel: string }>;
-  /** Labels of set settings this card does not declare. */
+  /** row name (param name or dimension name) -> the canvas value it holds, read-only. */
+  fromCanvas: Record<string, { label: string; valueLabel: string; as: "parameter" | "filter" }>;
+  /** Labels of set settings this card does not follow. */
   notUsed: string[];
 }
 
-export function canvasCardView(
-  answerId: string,
-  globals: readonly GlobalSetting[],
-  set: readonly CanvasSetting[],
-  controlsByAnswer: Readonly<Record<string, AnswerControls | undefined>>,
-): CanvasCardView {
+/**
+ * fromCanvas: ONLY when phase is finished, normalizeOutcome(outcome) === "applied", appliedAs parameter|filter,
+ *   landedOn set, and caseSetting resolves. notUsed: ONLY when phase is unaffected AND exactly one setting is set
+ *   (with two or more set, the served case names one setting; cortex makes no claim about the others).
+ * Returns undefined when both are empty.
+ */
+export function canvasCardView(c: ServedCard, settings: readonly ServedSetting[], controls: AnswerControls | undefined): CanvasCardView | undefined {
   const view: CanvasCardView = { fromCanvas: {}, notUsed: [] };
-  for (const g of globals) {
-    const s = set.find((x) => x.referent === g.referent && x.kind === g.kind);
-    if (!s) continue;
-    const m = g.members.find((x) => x.answerId === answerId);
-    if (m) view.fromCanvas[m.param] = { label: settingLabel(g), valueLabel: valueLabel(g, controlsByAnswer, s.value) };
-    else view.notUsed.push(settingLabel(g));
+  const phase = cardPhase(c);
+  if (phase === "finished" && normalizeOutcome(c.outcome) === "applied" && (c.appliedAs === "parameter" || c.appliedAs === "filter") && c.landedOn !== null) {
+    const s = caseSetting(c, settings, controls);
+    if (s) view.fromCanvas[c.landedOn] = { label: s.label || c.landedOn, valueLabel: shownValue(s), as: c.appliedAs };
+  } else if (phase === "unaffected") {
+    const set = setSettings(settings);
+    if (set.length === 1) view.notUsed.push(set[0]!.label || set[0]!.referent);
   }
-  return view;
+  return Object.keys(view.fromCanvas).length === 0 && view.notUsed.length === 0 ? undefined : view;
 }
 
-/**
- * The newest answer of a card's chain on THIS canvas: the newest re-run (`rerunOf` new -> of) whose
- * `canvasIdOf` is the canvas, followed from `baseId`; `baseId` itself when none. Insertion order
- * decides between two re-runs of one answer. (`accepted_at` ordering waits for the projection column.)
- */
-export function canvasHead(baseId: string, canvasId: string, canvasIdOf: Readonly<Record<string, string>>, rerunOf: Readonly<Record<string, string>>): string {
-  let id = baseId;
-  const guard = new Set<string>([id]);
-  for (;;) {
-    let next: string | undefined;
-    for (const [newId, c] of Object.entries(canvasIdOf)) if (c === canvasId && rerunOf[newId] === id) next = newId;
-    if (next === undefined || guard.has(next)) return id;
-    guard.add(next);
-    id = next;
-  }
-}
+/** Cortex's wait after a card is dropped or removed before it re-reads: the layout save is debounced (17.8.1 item 4). */
+export const CANVAS_REREAD_AFTER_LAYOUT_MS = 3000;
 
 /** m:ss */
 export function formatLimit(ms: number): string {

@@ -13,7 +13,9 @@ vi.mock("./DockBar", () => ({ DockBar: () => null }));
 vi.mock("./PlanningChrome", () => ({ PlanningChrome: () => null }));
 vi.mock("./CanvasExportButton", () => ({ CanvasExportButton: () => null }));
 vi.mock("./StageCard", () => ({
-  StageCard: ({ artifact, canvasId }: { artifact: { id: string }; canvasId?: string }) => <div data-stage-card={artifact.id} data-canvas-id={canvasId ?? ""} />,
+  StageCard: ({ artifact, canvasId, canvasItemId }: { artifact: { id: string }; canvasId?: string; canvasItemId?: string }) => (
+    <div data-stage-card={artifact.id} data-canvas-id={canvasId ?? ""} data-canvas-item-id={canvasItemId ?? ""} />
+  ),
 }));
 vi.mock("@/api/client", async (orig) => ({
   ...(await orig<object>()),
@@ -27,15 +29,18 @@ import { GlobalCanvasStage } from "./GlobalCanvasStage";
 import { useCanvasStore } from "@/store/useCanvasStore";
 import { useStageStore } from "@/store/useStageStore";
 import { setCanvasTransport } from "@/lib/canvasTransport";
-import { c1, c2 } from "@/lib/canvasSettings.fixtures";
+import { canvasCardKey } from "@/lib/canvasSettings";
+import { readCanvasState } from "@/lib/canvasTransport";
+import { servedState } from "@/lib/canvasSettings.fixtures";
 
-const withBodies = (c: ReturnType<typeof c1>) =>
-  ({ ...c.artifact, rendered_output: { archetype: "MULTI_SERIES", components: [{ archetype: "MULTI_SERIES", rows: [] }] } }) as unknown as Artifact;
+const art = (id: string) =>
+  ({ id, question_text: `question ${id}`, summary: "", routing: null, rendered_output: { archetype: "MULTI_SERIES", components: [{ archetype: "MULTI_SERIES", rows: [] }] } }) as unknown as Artifact;
 
 function seed(view: string) {
   useCanvasStore.setState({
-    artifacts: [withBodies(c1()), withBodies(c2()), { ...withBodies(c1()), id: "n1" } as Artifact],
-    currentArtifactId: null, canvasIdOf: {}, rerunOf: {},
+    artifacts: [art("c1"), art("c2"), art("n1")],
+    currentArtifactId: null, canvasDrawn: {},
+    canvasState: { walk: readCanvasState(servedState())! },
   });
   useStageStore.setState({
     canvases: [{ id: "walk", name: "walk", items: [{ id: "c1", x: 0, y: 0 }, { id: "c2", x: 400, y: 0 }] }],
@@ -47,14 +52,14 @@ beforeEach(() => {
   Object.defineProperty(HTMLElement.prototype, "clientWidth", { configurable: true, get: () => 1200 });
   Object.defineProperty(HTMLElement.prototype, "clientHeight", { configurable: true, get: () => 700 });
   vi.stubGlobal("ResizeObserver", class { cb: () => void; constructor(cb: () => void) { this.cb = cb; } observe() { this.cb(); } disconnect() {} unobserve() {} });
-  setCanvasTransport({ read: async () => null, change: async () => ({ kind: "failed", traceId: null, message: "x" }), onResult: () => () => {} });
+  setCanvasTransport({ read: async () => null, change: async () => ({ kind: "failed", message: "x" }) });
 });
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   setCanvasTransport(null);
   localStorage.removeItem("cortex.canvasSettings");
-  useCanvasStore.setState({ artifacts: [], currentArtifactId: null, canvasIdOf: {}, rerunOf: {}, canvasCards: {} });
+  useCanvasStore.setState({ artifacts: [], currentArtifactId: null, canvasDrawn: {}, canvasState: {} });
   useStageStore.setState({ focusId: null, fullPane: false, view: "global", groupKey: null, canvases: [] });
 });
 
@@ -66,13 +71,17 @@ describe("the bar's mount", () => {
     seed("walk");
     const { container } = render(<GlobalCanvasStage />);
     expect(bar(container)).not.toBeNull();
-    expect(container.querySelector('[data-stage-card="c1"]')!.getAttribute("data-canvas-id")).toBe("walk");
+    const card = container.querySelector('[data-stage-card="c1"]')!;
+    expect(card.getAttribute("data-canvas-id")).toBe("walk");
+    expect(card.getAttribute("data-canvas-item-id")).toBe("c1");
   });
   it("is not mounted with the flag off, and the card is told no canvas", () => {
     seed("walk");
     const { container } = render(<GlobalCanvasStage />);
     expect(bar(container)).toBeNull();
-    expect(container.querySelector('[data-stage-card="c1"]')!.getAttribute("data-canvas-id")).toBe("");
+    const card = container.querySelector('[data-stage-card="c1"]')!;
+    expect(card.getAttribute("data-canvas-id")).toBe("");
+    expect(card.getAttribute("data-canvas-item-id")).toBe("");
   });
   it("is not mounted on GLOBAL", () => {
     localStorage.setItem("cortex.canvasSettings", "1");
@@ -87,24 +96,31 @@ describe("the bar's mount", () => {
   });
 });
 
-describe("a slot draws the newest re-run on this canvas", () => {
-  it("flag on: the head of the chain; a re-run recorded for another canvas is ignored", () => {
+describe("a slot draws the head the server served for it", () => {
+  it("flag on: the served head once the body is loaded; a head recorded for another canvas is ignored", () => {
     localStorage.setItem("cortex.canvasSettings", "1");
     seed("walk");
-    useCanvasStore.setState({ canvasIdOf: { n1: "walk" }, rerunOf: { n1: "c1" } });
+    useCanvasStore.setState({ canvasDrawn: { [canvasCardKey("walk", "c1")]: "n1" } });
     const { container } = render(<GlobalCanvasStage />);
     expect(container.querySelector('[data-stage-card="n1"]')).not.toBeNull();
     expect(container.querySelector('[data-stage-card="c1"]')).toBeNull();
     cleanup();
-    useCanvasStore.setState({ canvasIdOf: { n1: "elsewhere" } });
+    useCanvasStore.setState({ canvasDrawn: { [canvasCardKey("elsewhere", "c1")]: "n1" } });
     const again = render(<GlobalCanvasStage />).container;
     expect(again.querySelector('[data-stage-card="c1"]')).not.toBeNull();
     expect(again.querySelector('[data-stage-card="n1"]')).toBeNull();
   });
-  it("flag off: the slot is unchanged", () => {
+  it("flag on, body not loaded: the slot draws its own item", () => {
+    localStorage.setItem("cortex.canvasSettings", "1");
     seed("walk");
-    useCanvasStore.setState({ canvasIdOf: { n1: "walk" }, rerunOf: { n1: "c1" } });
     const { container } = render(<GlobalCanvasStage />);
     expect(container.querySelector('[data-stage-card="c1"]')).not.toBeNull();
+  });
+  it("flag off: the slot is unchanged", () => {
+    seed("walk");
+    useCanvasStore.setState({ canvasDrawn: { [canvasCardKey("walk", "c1")]: "n1" } });
+    const { container } = render(<GlobalCanvasStage />);
+    expect(container.querySelector('[data-stage-card="c1"]')).not.toBeNull();
+    expect(container.querySelector('[data-stage-card="n1"]')).toBeNull();
   });
 });

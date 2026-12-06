@@ -58,6 +58,7 @@ export function StageCard({
   size,
   open,
   canvasId,
+  canvasItemId,
 }: {
   artifact: Artifact;
   focused: boolean;
@@ -91,6 +92,8 @@ export function StageCard({
   open?: boolean;
   /** `canvasSettings` flag: the stored canvas this card is drawn on, so it can show a canvas change's state. */
   canvasId?: string;
+  /** `canvasSettings` flag: the canvas item this card sits in (the server's `item_id`). */
+  canvasItemId?: string;
 }) {
   const byKind = useTaskKindStore((s) => s.byKind);
   const custom = Boolean(onGripDown || onRemove);
@@ -477,7 +480,7 @@ export function StageCard({
             <div className="absolute inset-0 overflow-auto custom-scrollbar p-3">
               <div className="[&_.glass-panel]:!my-0 [&_.grid]:!gap-3">
                 <AskedSection artifact={artifact} />
-                <AnswerBody artifact={artifact} components={components} hidePersona canvasId={canvasId} />
+                <AnswerBody artifact={artifact} components={components} hidePersona canvasId={canvasId} canvasItemId={canvasItemId} />
               </div>
             </div>
           ) : showBody ? (
@@ -503,6 +506,7 @@ export function StageCard({
                     components={components}
                     hidePersona
                     canvasId={canvasId}
+                    canvasItemId={canvasItemId}
                     previewRows={
                       overviewTier((components?.[0] as { archetype?: string } | undefined)?.archetype) === "dense"
                         ? DENSE_PREVIEW_ROWS

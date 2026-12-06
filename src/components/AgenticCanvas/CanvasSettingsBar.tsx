@@ -1,26 +1,16 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useCanvasStore } from "@/store/useCanvasStore";
-import { ensureBody } from "@/lib/answersPaging";
-import {
-  barOptions,
-  canvasProgress,
-  deriveGlobals,
-  NOT_OFFERED_TEXT,
-  settingKey,
-  settingLabel,
-  type GlobalSetting,
-} from "@/lib/canvasSettings";
-import { getCanvasTransport } from "@/lib/canvasTransport";
-import { requestCanvasChange, resumeCanvasPolls, startCanvasResults, stopCanvasWork } from "@/lib/useCanvasChange";
+import { canvasProgress, CANVAS_REREAD_AFTER_LAYOUT_MS, notOfferedSentence, settingKey, shownValue } from "@/lib/canvasSettings";
+import type { ServedSetting } from "@/lib/canvasTransport";
+import { readCanvasNow, requestCanvasChange, stopCanvasWork } from "@/lib/useCanvasChange";
 
 /**
- * The canvas settings bar (`canvasSettings` flag): the settings that are global to a stored
- * canvas, DERIVED from what its cards declare (`deriveGlobals`), never listed. A set setting shows
- * its value; an unset one shows "varies" and takes over nothing. A change is ONE request for the
- * whole canvas (`requestCanvasChange`).
+ * The canvas settings bar (`canvasSettings` flag): drawn from what the SERVER serves for the canvas
+ * (17.8.1), never derived here. A set setting shows its value; one with no value shows "varies". A
+ * change is ONE request naming ONE setting (`requestCanvasChange`); the server decides which cards follow.
  *
- * Renders nothing while no setting is global. The stage mounts it only for a stored canvas with a
- * canvas transport set; the answers' bodies are read here, because `controls` is served on the body.
+ * Renders nothing while no body is held or it serves no setting. The stage mounts it only for a stored
+ * canvas with a canvas transport set.
  */
 export function CanvasSettingsBar({
   canvasId,
@@ -30,81 +20,35 @@ export function CanvasSettingsBar({
   canvasId: string;
   /** The newest answer of every card the stage draws, in canvas order; `slot` is the canvas item it sits in. */
   cards: { id: string; question: string; slot: string | null }[];
-  /** Every item the canvas holds when the bar mounts: a card whose slot is not among them JOINED. */
+  /** Every item the canvas holds now: a change to the SET re-reads once, after the layout save settles. */
   itemIds: readonly string[];
 }) {
-  const artifacts = useCanvasStore((s) => s.artifacts);
-  const controls = useCanvasStore((s) => s.controls);
-  const record = useCanvasStore((s) => s.canvasSettings[canvasId]);
-  const run = useCanvasStore((s) => s.canvasRun[canvasId]);
-  const ids = useMemo(() => cards.map((c) => c.id), [cards]);
-  const idsKey = ids.join("\u0000");
+  const state = useCanvasStore((s) => s.canvasState[canvasId]);
+  const expired = useCanvasStore((s) => s.canvasExpired);
+  const error = useCanvasStore((s) => s.canvasError[canvasId]);
 
-  const globals = useMemo(() => {
-    const byId = new Map(artifacts.map((a) => [a.id, a]));
-    return deriveGlobals(ids.map((id) => ({ answerId: id, settings: byId.get(id)?.resolved_intent?.settings })));
-  }, [artifacts, ids]);
-
-  // The settings set the server holds, once per mount.
+  // The body the server holds, once per mount; the poll stops when the bar leaves.
   useEffect(() => {
-    const t = getCanvasTransport();
-    if (!t) return;
-    const ac = new AbortController();
-    void t
-      .read(canvasId, ac.signal)
-      .then((r) => {
-        if (!r || ac.signal.aborted) return;
-        // A read never overwrites a change this session has already admitted.
-        const cur = useCanvasStore.getState().canvasSettings[canvasId];
-        if (cur && cur.latestAdmitted >= r.settingVersion) return;
-        useCanvasStore.getState().setCanvasSettings(canvasId, { settings: r.settings, settingVersion: r.settingVersion });
-      })
-      .catch(() => {});
-    return () => ac.abort();
+    void readCanvasNow(canvasId);
+    return () => stopCanvasWork(canvasId);
   }, [canvasId]);
 
-  // Results pushed by the transport, and the bounded wait for the ones that are polled.
+  // A card dropped or removed: the layout save is debounced, so one re-read after it settles.
+  const itemsKey = useMemo(() => [...new Set(itemIds)].sort().join("\u0000"), [itemIds]);
+  const first = useRef(true);
   useEffect(() => {
-    const off = startCanvasResults();
-    resumeCanvasPolls(canvasId);
-    return () => {
-      off();
-      stopCanvasWork(canvasId);
-    };
-  }, [canvasId]);
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    const t = setTimeout(() => void readCanvasNow(canvasId), CANVAS_REREAD_AFTER_LAYOUT_MS);
+    return () => clearTimeout(t);
+  }, [canvasId, itemsKey]);
 
-  // `controls` rides the body; a stub has none.
-  useEffect(() => {
-    for (const id of ids) void ensureBody(id);
-  }, [idsKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!state || state.settings.length === 0) return null;
 
-  // Which cards the stage draws, for the card's own Settings (it reads "from canvas" off this).
-  useEffect(() => {
-    useCanvasStore.getState().setCanvasCards(canvasId, ids);
-  }, [canvasId, idsKey]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // A card that JOINS a canvas with set settings is changed under them: one request, whole set, that
-  // includes it. The cards already here when the bar mounted are not joiners.
-  const baseline = useRef<Set<string>>(new Set(itemIds));
-  const handled = useRef<Set<string>>(new Set());
-  useEffect(() => {
-    const set = record?.settings ?? [];
-    if (set.length === 0) return;
-    const joiners = cards.filter((c) => {
-      if (c.slot === null || baseline.current.has(c.slot) || handled.current.has(c.slot)) return false;
-      return globals.some((g) => g.members.some((m) => m.answerId === c.id) && set.some((s) => s.referent === g.referent && s.kind === g.kind));
-    });
-    if (joiners.length === 0) return;
-    for (const c of joiners) handled.current.add(c.slot!);
-    void requestCanvasChange({ canvasId, cardIds: ids });
-  }, [idsKey, globals, record]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  if (globals.length === 0) return null;
-
-  const set = record?.settings ?? [];
-  const nameOf = (id: string) => cards.find((c) => c.id === id)?.question || id;
-  const progress = run ? canvasProgress(run.entries, run.landed) : null;
-  const running = progress !== null && progress.updated < progress.of;
+  const nameOf = (itemId: string) => cards.find((c) => c.slot === itemId)?.question || cards.find((c) => c.id === itemId)?.question || itemId;
+  const progress = canvasProgress(state.cards, expired);
 
   return (
     <div
@@ -114,62 +58,53 @@ export function CanvasSettingsBar({
       className="absolute top-3 left-1/2 -translate-x-1/2 z-20 max-w-[80%] rounded border border-slate-700/70 bg-slate-950/85 px-3 py-1.5 text-[11px] font-mono text-slate-300 outline-none focus:border-neon-cyan/60"
     >
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-        {globals.map((g) => (
-          <BarSetting key={settingKey(g.referent, g.kind)} g={g} value={set.find((s) => s.referent === g.referent && s.kind === g.kind)?.value} controls={controls} onChoose={(value) => void requestCanvasChange({ canvasId, cardIds: ids, change: { referent: g.referent, kind: g.kind, value } })} />
+        {state.settings.map((s) => (
+          <BarSetting key={settingKey(s.referent, s.kind)} s={s} onChoose={(value) => void requestCanvasChange({ canvasId, setting: { referent: s.referent, kind: s.kind, value } })} />
         ))}
       </div>
-      {progress && running && (
+      {progress.running > 0 ? (
         <p data-canvas-progress="running" className="mt-1 text-slate-400">
-          {progress.updated} of {progress.of} updated
+          {progress.settled} of {progress.of} updated
         </p>
+      ) : (
+        progress.of > 0 && (
+          <p data-canvas-progress="done" className="mt-1 text-slate-400">
+            applied to {progress.applied} of {progress.of}
+            {progress.notApplied.length > 0 && (
+              <span data-canvas-not-applied-names>
+                {" "}
+                (not applied: {progress.notApplied.map(nameOf).join("; ")})
+              </span>
+            )}
+            {progress.notYet > 0 && <span data-canvas-not-yet> ({progress.notYet} not yet applied)</span>}
+          </p>
+        )
       )}
-      {progress && !running && run && progress.of > 0 && (
-        <p data-canvas-progress="done" className="mt-1 text-slate-400">
-          applied to {progress.applied} of {progress.of}
-          {progress.notApplied.length > 0 && (
-            <span data-canvas-not-applied-names>
-              {" "}
-              (not applied: {progress.notApplied.map(nameOf).join("; ")})
-            </span>
-          )}
-        </p>
-      )}
-      {run?.error && (
+      {error && (
         <p data-canvas-error className="mt-1 text-amber-300/80">
-          {run.error}
+          {error}
         </p>
       )}
     </div>
   );
 }
 
-function BarSetting({
-  g,
-  value,
-  controls,
-  onChoose,
-}: {
-  g: GlobalSetting;
-  value: string | undefined;
-  controls: Parameters<typeof barOptions>[1];
-  onChoose: (v: string) => void;
-}) {
-  const label = settingLabel(g);
-  const opts = barOptions(g, controls);
-  const key = settingKey(g.referent, g.kind);
-  if (!opts.offered) {
+function BarSetting({ s, onChoose }: { s: ServedSetting; onChoose: (v: string) => void }) {
+  const label = s.label || s.referent;
+  const key = settingKey(s.referent, s.kind);
+  if (s.offered.length === 0) {
     return (
       <span data-canvas-setting={key} className="flex items-baseline gap-2">
         <span className="text-slate-500">{label}</span>
-        <span data-canvas-value>{value ?? "varies"}</span>
+        <span data-canvas-value>{shownValue(s) || "varies"}</span>
         <span data-canvas-not-offered className="text-slate-500 italic">
-          {NOT_OFFERED_TEXT[opts.why]}
+          {notOfferedSentence(s.notOffered)}
         </span>
       </span>
     );
   }
-  const shown = value === undefined ? "" : value;
-  const known = shown === "" || opts.options.some((o) => o.value === shown);
+  const shown = s.value ?? "";
+  const known = shown === "" || s.offered.some((o) => o.value === shown);
   return (
     <label data-canvas-setting={key} className="flex items-baseline gap-2">
       <span className="text-slate-500">{label}</span>
@@ -179,17 +114,17 @@ function BarSetting({
         onChange={(e) => e.target.value !== "" && onChoose(e.target.value)}
         className="bg-slate-900/60 border border-slate-700 rounded text-slate-200"
       >
-        {shown === "" && (
+        {s.value === null && (
           <option value="" disabled>
             varies
           </option>
         )}
         {!known && (
           <option value={shown} disabled>
-            {shown}
+            {shownValue(s)}
           </option>
         )}
-        {opts.options.map((o) => (
+        {s.offered.map((o) => (
           <option key={o.value} value={o.value}>
             {o.label}
           </option>

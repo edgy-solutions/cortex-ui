@@ -1,15 +1,55 @@
 /**
  * The injected transport under the canvas settings bar (`canvasSettings` flag). Default `null` =
- * not wired. The server route does not exist yet: the names read here are PROPOSED by Lane 1
- * (step 5, packet 2026-12-05, sha8 79cb3436) and are NOT in the committed OpenAPI snapshot, so
+ * not wired. The routes read here are PROPOSED names (17.8.1, IA sessions packet sha8 e37debc9,
+ * confirmed by the architect 2026-12-05) and are NOT in the committed OpenAPI snapshot, so
  * `src/api/client.ts` carries no call for them. The real implementation is a later commit.
  *
- *   POST /canvases/{canvas_id}/settings   body {settings:[{referent,kind,value}], setting_version, answers:[ids]}
- *   200 {setting_version, admissions:[{answer_id, admitted, new_answer_id, deadline_ms, trace_id, outcome, reason}]}
- *   409 {detail:{error:"setting_version_stale", setting_version, settings:[...]}}
+ * The SERVER matches settings to cards; cortex sends one setting and its value and draws what is served.
+ *
+ *   GET  /me/canvases/{canvas_id}/settings   -> body B
+ *   POST a change {canvas_id, setting_version, setting:{referent,kind,value}} -> 200 body B (it names no cards)
+ *   409 {detail:{error:"setting_version_stale", ...B}}  (redraw from it, no second GET)
+ *
+ * Body B: {setting_version, settings:[{referent,kind,label,value,value_label,offered:[{value,label}],not_offered?}],
+ *          cards:[{item_id,head,pending,deadline_ms,applied_as,landed_on,outcome,reason,trace_id}]}
  */
 
-export interface CanvasSetting {
+export interface OfferedValue {
+  value: string;
+  label: string;
+}
+
+export interface ServedSetting {
+  referent: string;
+  kind: string;
+  label: string;
+  value: string | null;
+  valueLabel: string | null;
+  offered: OfferedValue[];
+  notOffered?: string;
+}
+
+export type AppliedAs = "parameter" | "filter" | "unaffected";
+
+export interface ServedCard {
+  itemId: string;
+  head: string;
+  pending: string | null;
+  deadlineMs: number | null;
+  appliedAs: AppliedAs;
+  landedOn: string | null;
+  outcome?: string;
+  reason?: string;
+  traceId: string | null;
+}
+
+export interface CanvasState {
+  settingVersion: number;
+  settings: ServedSetting[];
+  cards: ServedCard[];
+}
+
+export interface CanvasSettingChange {
   referent: string;
   kind: string;
   value: string;
@@ -17,33 +57,19 @@ export interface CanvasSetting {
 
 export interface CanvasChangeRequest {
   canvasId: string;
-  settings: CanvasSetting[];
   settingVersion: number;
-  answerIds: string[];
+  setting: CanvasSettingChange;
 }
 
-export interface CanvasAdmissionEntry {
-  answerId: string;
-  admitted: boolean;
-  outcome?: string;
-  reason?: string;
-  newAnswerId?: string;
-  /** Server limit, ms from the answer's birth. `null` = the server named none. */
-  deadlineMs?: number | null;
-  traceId?: string | null;
-}
-
-export type CanvasAdmission =
-  | { kind: "admitted"; settingVersion: number; entries: CanvasAdmissionEntry[] }
-  | { kind: "conflict"; current: { settings: CanvasSetting[]; settingVersion: number } }
+export type CanvasReply =
+  | { kind: "state"; state: CanvasState }
+  | { kind: "conflict"; state: CanvasState }
   | { kind: "refused"; status: number; reason: string }
-  | { kind: "failed"; traceId: string | null; message: string };
+  | { kind: "failed"; message: string };
 
 export interface CanvasTransport {
-  read(canvasId: string, signal: AbortSignal): Promise<{ settings: CanvasSetting[]; settingVersion: number } | null>;
-  change(req: CanvasChangeRequest, signal: AbortSignal): Promise<CanvasAdmission>;
-  /** Results arrive per card, in any order, after admission. `end` is fed to `readRerunEnd`. */
-  onResult(cb: (r: { canvasId: string; settingVersion: number; ofAnswerId: string; end: unknown }) => void): () => void;
+  read(canvasId: string, signal: AbortSignal): Promise<CanvasState | null>;
+  change(req: CanvasChangeRequest, signal: AbortSignal): Promise<CanvasReply>;
 }
 
 let current: CanvasTransport | null = null;
@@ -57,18 +83,66 @@ export function getCanvasTransport(): CanvasTransport | null {
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const nonEmpty = (v: unknown): v is string => typeof v === "string" && v !== "";
 
-/** `[{referent,kind,value}]` -> the entries that are three non-empty-or-string fields; anything else is left out. */
-export function readSettingsList(raw: unknown): CanvasSetting[] {
-  if (!Array.isArray(raw)) return [];
-  const out: CanvasSetting[] = [];
-  for (const e of raw) {
-    if (!isRecord(e)) continue;
-    if (typeof e.referent === "string" && e.referent !== "" && typeof e.kind === "string" && e.kind !== "" && typeof e.value === "string") {
-      out.push({ referent: e.referent, kind: e.kind, value: e.value });
+/** 17.8.1 item 3: anything but the two words is "unaffected"; cortex never claims a card followed when it can't tell. */
+export function normalizeAppliedAs(raw: unknown): AppliedAs {
+  return raw === "parameter" || raw === "filter" ? raw : "unaffected";
+}
+
+function readSetting(e: unknown): ServedSetting | null {
+  if (!isRecord(e) || !nonEmpty(e.referent) || !nonEmpty(e.kind)) return null;
+  const offered: OfferedValue[] = [];
+  if (Array.isArray(e.offered)) {
+    for (const o of e.offered) {
+      if (!isRecord(o) || typeof o.value !== "string") continue;
+      offered.push({ value: o.value, label: typeof o.label === "string" ? o.label : o.value });
     }
   }
-  return out;
+  return {
+    referent: e.referent,
+    kind: e.kind,
+    label: typeof e.label === "string" ? e.label : "",
+    value: nonEmpty(e.value) ? e.value : null,
+    valueLabel: nonEmpty(e.value_label) ? e.value_label : null,
+    offered,
+    ...(nonEmpty(e.not_offered) ? { notOffered: e.not_offered } : {}),
+  };
+}
+
+function readCard(e: unknown): ServedCard | null {
+  if (!isRecord(e) || !nonEmpty(e.item_id)) return null;
+  return {
+    itemId: e.item_id,
+    head: nonEmpty(e.head) ? e.head : e.item_id,
+    pending: nonEmpty(e.pending) ? e.pending : null,
+    deadlineMs: typeof e.deadline_ms === "number" && Number.isFinite(e.deadline_ms) && e.deadline_ms >= 0 ? e.deadline_ms : null,
+    appliedAs: normalizeAppliedAs(e.applied_as),
+    landedOn: nonEmpty(e.landed_on) ? e.landed_on : null,
+    ...(nonEmpty(e.outcome) ? { outcome: e.outcome } : {}),
+    ...(nonEmpty(e.reason) ? { reason: e.reason } : {}),
+    traceId: nonEmpty(e.trace_id) ? e.trace_id : null,
+  };
+}
+
+/** Body B -> `CanvasState` (pure); `null` when it is not a record or carries no usable `setting_version`. */
+export function readCanvasState(raw: unknown): CanvasState | null {
+  if (!isRecord(raw)) return null;
+  const v = raw.setting_version;
+  if (typeof v !== "number" || !Number.isFinite(v) || v < 0) return null;
+  const settings: ServedSetting[] = [];
+  if (Array.isArray(raw.settings)) for (const e of raw.settings) { const s = readSetting(e); if (s) settings.push(s); }
+  const cards: ServedCard[] = [];
+  const seen = new Set<string>();
+  if (Array.isArray(raw.cards)) {
+    for (const e of raw.cards) {
+      const c = readCard(e);
+      if (!c || seen.has(c.itemId)) continue;
+      seen.add(c.itemId);
+      cards.push(c);
+    }
+  }
+  return { settingVersion: v, settings, cards };
 }
 
 function reasonOf(raw: unknown): string {
@@ -82,28 +156,18 @@ function reasonOf(raw: unknown): string {
 }
 
 /**
- * The wire -> `CanvasAdmission` (pure). The shape decides, never the reason text: a 409 body is
- * `detail.error === "setting_version_stale"`; a 200 body has `admissions`. `status` is only used to
- * tell a refusal from an unreadable body.
+ * The wire -> `CanvasReply` (pure). The shape decides, never the status alone: a 409 body is
+ * `detail.error === "setting_version_stale"` carrying body B; a 200 body is body B.
  */
-export function readCanvasAdmission(raw: unknown, status?: number): CanvasAdmission {
-  if (isRecord(raw) && isRecord(raw.detail) && raw.detail.error === "setting_version_stale" && typeof raw.detail.setting_version === "number") {
-    return { kind: "conflict", current: { settings: readSettingsList(raw.detail.settings), settingVersion: raw.detail.setting_version } };
+export function readCanvasReply(raw: unknown, status?: number): CanvasReply {
+  if (isRecord(raw) && isRecord(raw.detail) && raw.detail.error === "setting_version_stale") {
+    const state = readCanvasState(raw.detail);
+    if (state) return { kind: "conflict", state };
   }
-  if (isRecord(raw) && Array.isArray(raw.admissions) && typeof raw.setting_version === "number") {
-    const entries: CanvasAdmissionEntry[] = [];
-    for (const a of raw.admissions) {
-      if (!isRecord(a) || typeof a.answer_id !== "string" || a.answer_id === "") continue;
-      const e: CanvasAdmissionEntry = { answerId: a.answer_id, admitted: a.admitted === true };
-      if (typeof a.outcome === "string" && a.outcome !== "") e.outcome = a.outcome;
-      if (typeof a.reason === "string" && a.reason !== "") e.reason = a.reason;
-      if (typeof a.new_answer_id === "string" && a.new_answer_id !== "") e.newAnswerId = a.new_answer_id;
-      e.deadlineMs = typeof a.deadline_ms === "number" && Number.isFinite(a.deadline_ms) && a.deadline_ms >= 0 ? a.deadline_ms : null;
-      e.traceId = typeof a.trace_id === "string" && a.trace_id !== "" ? a.trace_id : null;
-      entries.push(e);
-    }
-    return { kind: "admitted", settingVersion: raw.setting_version, entries };
+  if (status === undefined || status < 400) {
+    const state = readCanvasState(raw);
+    if (state) return { kind: "state", state };
   }
   if (typeof status === "number" && status >= 400) return { kind: "refused", status, reason: reasonOf(raw) };
-  return { kind: "failed", traceId: null, message: "The canvas settings response could not be read." };
+  return { kind: "failed", message: "The canvas settings response could not be read." };
 }
