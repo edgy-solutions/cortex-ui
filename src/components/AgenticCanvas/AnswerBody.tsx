@@ -73,6 +73,7 @@ function RerunFrame({ artifact, children }: { artifact: Artifact; children: Reac
       {status === "failed" && (
         <div data-rerun-failed className="mt-2">
           <AttemptFailed artifact={{ ...artifact, status: "failed" }} />
+          {state?.reason ? <p data-rerun-failed-reason className="font-mono text-[11px] text-slate-300">{state.reason}</p> : null}
           {state?.traceId ? <p className="font-mono text-[10px] text-slate-400">trace {state.traceId}</p> : null}
         </div>
       )}

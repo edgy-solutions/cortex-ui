@@ -163,9 +163,12 @@ export type RerunRefusal =
   | { kind: "not_newest"; newest: string | null; reason: string }
   | { kind: "other"; status: number; reason: string };
 
-/** The refusals key on `detail.error` (Lane 1's packet, 2026-12-05). */
+/**
+ * The refusals key on `detail.cause` ONLY: producer `_rerun_refusal` raises `detail={"cause", "message", **extra}`
+ * (invincible-agent gateway.py at 519d269b). Lane 1's 12-05 packet named the field `error`, wrongly.
+ */
 function errorIs(body: unknown, token: string): boolean {
-  return isRecord(body) && isRecord(body.detail) && body.detail.error === token;
+  return isRecord(body) && isRecord(body.detail) && body.detail.cause === token;
 }
 
 /** The server's own sentence, if any. Never composed here. */
@@ -176,6 +179,9 @@ function reasonOf(body: unknown): string {
   if (typeof d === "string") return d;
   if (isRecord(d)) for (const k of ["message", "reason", "detail"]) if (typeof d[k] === "string") return d[k] as string;
   for (const k of ["message", "reason"]) if (typeof body[k] === "string") return body[k] as string;
+  // No sentence: the server's CODE, verbatim.
+  if (isRecord(d)) for (const k of ["cause", "error"]) if (typeof d[k] === "string" && d[k] !== "") return d[k] as string;
+  for (const k of ["cause", "error"]) if (typeof body[k] === "string" && body[k] !== "") return body[k] as string;
   return "";
 }
 
@@ -184,7 +190,7 @@ export function readRerunRefusal(status: number, body: unknown): RerunRefusal {
   if (status === 422 && errorIs(body, "rerun_body_refused")) return { kind: "body_refused", reason: reasonOf(body) };
   if (status === 404) return { kind: "not_here", reason: reasonOf(body) };
   if (status === 409 && errorIs(body, "rerun_not_newest")) {
-    // `detail.newest` ONLY, and only when `detail.error` is rerun_not_newest (the guard above).
+    // `detail.newest` ONLY, and only when `detail.cause` is rerun_not_newest (the guard above).
     const d = (body as { detail: Record<string, unknown> }).detail;
     const newest = typeof d.newest === "string" && d.newest !== "" ? d.newest : null;
     return { kind: "not_newest", newest, reason: reasonOf(body) };

@@ -170,24 +170,33 @@ describe("readRerunEnd", () => {
 });
 
 describe("readRerunRefusal", () => {
-  it("422 keys on detail.error rerun_body_refused (detail.field names the key; no sentence is invented)", () => {
-    expect(readRerunRefusal(422, { detail: { error: "rerun_body_refused", field: "measure" } })).toEqual({ kind: "body_refused", reason: "" });
-    expect(readRerunRefusal(422, { detail: { error: "rerun_body_refused", message: "msg" } })).toEqual({ kind: "body_refused", reason: "msg" });
+  it("422 keys on detail.cause rerun_body_refused: the wire shape {cause, message}; a sentence wins over the code", () => {
+    expect(readRerunRefusal(422, { detail: { cause: "rerun_body_refused", message: "unknown key in rerun" } })).toEqual({ kind: "body_refused", reason: "unknown key in rerun" });
+    expect(readRerunRefusal(422, { detail: { cause: "rerun_body_refused" } })).toEqual({ kind: "body_refused", reason: "rerun_body_refused" });
   });
-  it("422 whose detail.error is different, or sits elsewhere, is other", () => {
-    expect(readRerunRefusal(422, { detail: { error: "something_else" } })).toEqual({ kind: "other", status: 422, reason: "" });
+  it("422 rerun_off is other, with the server's sentence, or its code when none is sent", () => {
+    expect(readRerunRefusal(422, { detail: { cause: "rerun_off", message: "re-running an answer is not enabled" } })).toEqual({ kind: "other", status: 422, reason: "re-running an answer is not enabled" });
+    expect(readRerunRefusal(422, { detail: { cause: "rerun_off" } })).toEqual({ kind: "other", status: 422, reason: "rerun_off" });
+    expect(readRerunRefusal(422, { detail: { error: "rerun_off" } })).toEqual({ kind: "other", status: 422, reason: "rerun_off" });
+  });
+  it("422 whose detail.cause is different, or sits elsewhere, is other", () => {
+    expect(readRerunRefusal(422, { detail: { cause: "something_else" } })).toEqual({ kind: "other", status: 422, reason: "something_else" });
     expect(readRerunRefusal(422, { cause: "rerun_body_refused", detail: "x" })).toEqual({ kind: "other", status: 422, reason: "x" });
+    expect(readRerunRefusal(422, { detail: { error: "rerun_body_refused", message: "m" } })).toEqual({ kind: "other", status: 422, reason: "m" });
   });
   it("404 is not_here, with the server's detail if any", () => {
     expect(readRerunRefusal(404, { detail: "no such answer" })).toEqual({ kind: "not_here", reason: "no such answer" });
     expect(readRerunRefusal(404, null)).toEqual({ kind: "not_here", reason: "" });
   });
-  it("409 detail.error rerun_not_newest names the newest id in detail.newest", () => {
-    expect(readRerunRefusal(409, { detail: { error: "rerun_not_newest", newest: "n3" } })).toEqual({ kind: "not_newest", newest: "n3", reason: "" });
-    expect(readRerunRefusal(409, { detail: { error: "rerun_not_newest" } })).toEqual({ kind: "not_newest", newest: null, reason: "" });
+  it("409 detail.cause rerun_not_newest names the newest id in detail.newest", () => {
+    expect(readRerunRefusal(409, { detail: { cause: "rerun_not_newest", newest: "n3", message: "only the newest answer is re-run" } })).toEqual({ kind: "not_newest", newest: "n3", reason: "only the newest answer is re-run" });
+    expect(readRerunRefusal(409, { detail: { cause: "rerun_not_newest", message: "only the newest answer is re-run" } })).toEqual({ kind: "not_newest", newest: null, reason: "only the newest answer is re-run" });
   });
-  it("a 409 whose detail.error is different yields no newest id", () => {
-    expect(readRerunRefusal(409, { detail: { error: "busy", newest: "n9" } })).toEqual({ kind: "other", status: 409, reason: "" });
+  it("wrong key: {detail:{error:'rerun_not_newest'}} at 409 is other, so the key is cause", () => {
+    expect(readRerunRefusal(409, { detail: { error: "rerun_not_newest", newest: "n1" } })).toEqual({ kind: "other", status: 409, reason: "rerun_not_newest" });
+  });
+  it("a 409 whose detail.cause is different yields no newest id", () => {
+    expect(readRerunRefusal(409, { detail: { cause: "busy", newest: "n9" } })).toEqual({ kind: "other", status: 409, reason: "busy" });
     expect(readRerunRefusal(409, { cause: "rerun_not_newest", newest: "n1", detail: "d" })).toEqual({ kind: "other", status: 409, reason: "d" });
   });
   it("any other status is other: no wording invented", () => {

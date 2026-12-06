@@ -299,22 +299,42 @@ describe("7. refusals before the stream", () => {
   });
   it("409: read-only, with the server's reason", async () => {
     seedCard();
-    wire(() => ({ kind: "refused", status: 409, body: { detail: { error: "rerun_not_newest", newest: "ans-z", message: "a newer answer exists" } } }));
+    wire(() => ({ kind: "refused", status: 409, body: { detail: { cause: "rerun_not_newest", newest: "ans-z", message: "a newer answer exists" } } }));
     const { container } = render(<Harness />);
     change(container, "p_one", "v-b");
     await waitFor(() => expect(container.querySelector("[data-rerun-readonly]")).not.toBeNull());
     expect(container.querySelector("[data-rerun-readonly]")!.textContent).toBe("a newer answer exists");
     expect(container.querySelector("select")).toBeNull();
   });
-  // The wire's 422 carries `field`, no sentence; `message` here is the tolerant read of a sentence if one is sent.
+  // The wire's 422 carries `cause` + `message` (producer _rerun_refusal); no `field`.
   it("422: back at what ran, with the reason; the select stays", async () => {
     seedCard();
-    wire(() => ({ kind: "refused", status: 422, body: { detail: { error: "rerun_body_refused", field: "p_one", message: "a name the measure does not declare" } } }));
+    wire(() => ({ kind: "refused", status: 422, body: { detail: { cause: "rerun_body_refused", message: "a name the measure does not declare" } } }));
     const { container } = render(<Harness />);
     change(container, "p_one", "v-b");
     await waitFor(() => expect(container.textContent).toContain("still showing the previous settings"));
     expect(sel(container, "p_one")!.value).toBe("v-a");
     expect(container.querySelector('[data-slot="p_one"] [data-refused-reason]')!.getAttribute("data-refused-reason")).toBe("a name the measure does not declare");
+  });
+});
+
+describe("7b. rerun_off (the wire's {detail:{cause, message}})", () => {
+  it.each([
+    ["with the sentence", { cause: "rerun_off", message: "re-running an answer is not enabled" }, "re-running an answer is not enabled"],
+    ["with no sentence, the code", { cause: "rerun_off" }, "rerun_off"],
+  ])("422 %s: drawn, and nothing stays running", async (_n, detail, shown) => {
+    seedCard();
+    wire(() => ({ kind: "refused", status: 422, body: { detail } }));
+    const { container } = render(<Harness />);
+    change(container, "p_one", "v-b");
+    await waitFor(() => expect(frame(container)!.querySelector("[data-rerun-failed]")).not.toBeNull());
+    await flush();
+    expect(frame(container)!.getAttribute("data-rerun-status")).toBe("failed");
+    expect(frame(container)!.querySelector("[data-rerun-failed-reason]")!.textContent).toBe(shown);
+    expect(container.querySelector('[data-rerun-status="updating"]')).toBeNull();
+    expect(useCanvasStore.getState().rerun[A()]?.status).toBe("failed");
+    expect(useCanvasStore.getState().rerun[A()]?.pending).toBeUndefined();
+    expect(sel(container, "p_one")!.value).toBe("v-a");
   });
 });
 
