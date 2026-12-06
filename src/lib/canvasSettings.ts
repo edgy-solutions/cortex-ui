@@ -8,7 +8,7 @@
  * cortex holds no list of measures, kinds, groups or params.
  */
 import type { AnswerControls, RerunOutcome } from "@/lib/answerControls";
-import type { ServedCard, ServedSetting } from "@/lib/canvasTransport";
+import type { ServedCard, ServedCase, ServedSetting } from "@/lib/canvasTransport";
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
@@ -49,11 +49,13 @@ export function normalizeOutcome(raw: unknown): RerunOutcome {
 
 export type CardPhase = "running" | "finished" | "not_applied" | "unaffected";
 
+const isFollowed = (cs: ServedCase): boolean => cs.appliedAs === "parameter" || cs.appliedAs === "filter";
+
 /** 17.8.1 item 7, row for row. `pending` wins over everything; an outcome refers only to the current version. */
 export function cardPhase(c: ServedCard): CardPhase {
   if (c.pending !== null) return "running";
   if (c.outcome !== undefined) return "finished";
-  if (c.appliedAs === "parameter" || c.appliedAs === "filter") return "not_applied";
+  if (c.cases.some(isFollowed)) return "not_applied";
   return "unaffected";
 }
 
@@ -77,31 +79,9 @@ export function setSettings(settings: readonly ServedSetting[]): ServedSetting[]
   return settings.filter((s) => s.value !== null);
 }
 
-/**
- * Which set setting a card's served case is about — DISPLAY ONLY, it never decides a match.
- * parameter: the card's controls param named `landedOn` -> classOf(param.referent) and param.kind -> the set setting
- *   with that referent AND kind, if exactly one.
- * filter: the card's controls dimension whose `dimension === landedOn` -> classOf(dimension.refers_to) -> the set
- *   setting with that referent, if exactly one.
- * Otherwise (no controls, no such row, zero or several candidates): the only set setting if exactly one is set,
- *   else null.
- */
-export function caseSetting(c: ServedCard, settings: readonly ServedSetting[], controls: AnswerControls | undefined): ServedSetting | null {
-  const set = setSettings(settings);
-  if (controls && c.landedOn !== null) {
-    let found: ServedSetting[] | null = null;
-    if (c.appliedAs === "parameter") {
-      const p = controls.params.find((x) => x.name === c.landedOn);
-      const ref = p ? classOf(p.referent) : null;
-      if (p && ref !== null) found = set.filter((s) => s.referent === ref && s.kind === p.kind);
-    } else if (c.appliedAs === "filter") {
-      const d = controls.dimensions.find((x) => x.dimension === c.landedOn);
-      const ref = d ? classOf(d.refers_to) : null;
-      if (ref !== null) found = set.filter((s) => s.referent === ref);
-    }
-    if (found && found.length === 1) return found[0]!;
-  }
-  return set.length === 1 ? set[0]! : null;
+/** The SET setting with the same referent AND kind as a served case, else null. Display only; never a match. */
+export function settingOfCase(cs: ServedCase, settings: readonly ServedSetting[]): ServedSetting | null {
+  return setSettings(settings).find((s) => s.referent === cs.referent && s.kind === cs.kind) ?? null;
 }
 
 export const shownValue = (s: ServedSetting): string => s.valueLabel ?? s.value ?? "";
@@ -116,7 +96,7 @@ export function canvasProgress(
 ): { of: number; running: number; settled: number; applied: number; notApplied: string[]; notYet: number } {
   const out = { of: 0, running: 0, settled: 0, applied: 0, notApplied: [] as string[], notYet: 0 };
   for (const c of cards) {
-    if (c.appliedAs === "unaffected") continue;
+    if (!c.cases.some(isFollowed)) continue;
     out.of++;
     const phase = cardPhase(c);
     if (phase === "running") {
@@ -142,20 +122,19 @@ export interface CanvasCardView {
 }
 
 /**
- * fromCanvas: ONLY when phase is finished, normalizeOutcome(outcome) === "applied", appliedAs parameter|filter,
- *   landedOn set, and caseSetting resolves. notUsed: ONLY when phase is unaffected AND exactly one setting is set
- *   (with two or more set, the served case names one setting; cortex makes no claim about the others).
+ * fromCanvas: ONLY when phase is finished and normalizeOutcome(outcome) === "applied"; one row per case that is
+ *   parameter|filter, has landedOn, and names a set setting (same referent AND kind).
+ * notUsed: every "unaffected" case naming a set setting, in ANY phase (the server states it per setting).
  * Returns undefined when both are empty.
  */
-export function canvasCardView(c: ServedCard, settings: readonly ServedSetting[], controls: AnswerControls | undefined): CanvasCardView | undefined {
+export function canvasCardView(c: ServedCard, settings: readonly ServedSetting[], _controls?: AnswerControls): CanvasCardView | undefined {
   const view: CanvasCardView = { fromCanvas: {}, notUsed: [] };
-  const phase = cardPhase(c);
-  if (phase === "finished" && normalizeOutcome(c.outcome) === "applied" && (c.appliedAs === "parameter" || c.appliedAs === "filter") && c.landedOn !== null) {
-    const s = caseSetting(c, settings, controls);
-    if (s) view.fromCanvas[c.landedOn] = { label: s.label || c.landedOn, valueLabel: shownValue(s), as: c.appliedAs };
-  } else if (phase === "unaffected") {
-    const set = setSettings(settings);
-    if (set.length === 1) view.notUsed.push(set[0]!.label || set[0]!.referent);
+  const applied = cardPhase(c) === "finished" && normalizeOutcome(c.outcome) === "applied";
+  for (const cs of c.cases) {
+    const s = settingOfCase(cs, settings);
+    if (!s) continue;
+    if (cs.appliedAs === "unaffected") view.notUsed.push(s.label || s.referent);
+    else if (applied && cs.landedOn !== null) view.fromCanvas[cs.landedOn] = { label: s.label || cs.landedOn, valueLabel: shownValue(s), as: cs.appliedAs };
   }
   return Object.keys(view.fromCanvas).length === 0 && view.notUsed.length === 0 ? undefined : view;
 }

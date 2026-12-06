@@ -8,8 +8,8 @@
  * is `pending` re-reads on a bounded schedule. A pending card whose wait ran out is marked expired.
  */
 import { ensureBody } from "@/lib/answersPaging";
-import { canvasCardKey, caseSetting, CANVAS_WAIT_FALLBACK_MS, CANVAS_WAIT_GRACE_MS, setSettings } from "@/lib/canvasSettings";
-import { getCanvasTransport, type CanvasState } from "@/lib/canvasTransport";
+import { canvasCardKey, settingOfCase, CANVAS_WAIT_FALLBACK_MS, CANVAS_WAIT_GRACE_MS, setSettings } from "@/lib/canvasSettings";
+import { getCanvasTransport, type CanvasState, type ServedSetting } from "@/lib/canvasTransport";
 import { useCanvasStore } from "@/store/useCanvasStore";
 
 const st = () => useCanvasStore.getState();
@@ -199,7 +199,7 @@ export async function requestCanvasChange(a: {
 
 /**
  * 17.8.1 item 5: the "not yet applied" button sends the SAME change at the current version. The setting is the
- * card's case setting, else the first set setting in served order. Any set setting at its current value makes
+ * first served case that is parameter or filter and names a set setting, else the first set setting in served order. Any set setting at its current value makes
  * the server run every card whose head did not run at this version, so this re-runs more than this card.
  * Nothing set: nothing sent.
  */
@@ -208,7 +208,12 @@ export async function rerunCanvasCard(canvasId: string, itemId: string): Promise
   if (!state) return;
   const card = state.cards.find((c) => c.itemId === itemId);
   const set = setSettings(state.settings);
-  let setting = card ? caseSetting(card, state.settings, st().controls[st().canvasDrawn[canvasCardKey(canvasId, itemId)] ?? card.head]) : null;
+  let setting: ServedSetting | null = null;
+  for (const cs of card?.cases ?? []) {
+    if (cs.appliedAs === "unaffected") continue;
+    const s = settingOfCase(cs, state.settings);
+    if (s) { setting = s; break; }
+  }
   setting ??= set[0] ?? null;
   if (!setting || setting.value === null) return;
   await requestCanvasChange({ canvasId, setting: { referent: setting.referent, kind: setting.kind, value: setting.value }, rerun: true });

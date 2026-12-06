@@ -10,6 +10,9 @@ import { readControls, type AnswerControls } from "@/lib/answerControls";
 
 export const REF_A = "urn:x:A";
 export const REF_B = "urn:x:B";
+/** Invented full URIs for the cases[] arms. */
+export const URI_A = "https://example.test/ont#Alpha";
+export const URI_B = "https://example.test/ont#Beta";
 
 type Raw = Record<string, unknown>;
 
@@ -30,7 +33,12 @@ export function servedSetting(partial: Raw = {}): Raw {
   };
 }
 
-/** A served card entry, raw. Defaults: an affected-by-parameter card that finished `applied`. */
+/** One entry of a card's `cases[]`, raw. Defaults: the REF_A "one" setting landed on parameter `alpha`. */
+export function servedCase(partial: Raw = {}): Raw {
+  return { referent: REF_A, kind: "one", applied_as: "parameter", landed_on: "alpha", ...partial };
+}
+
+/** A served card entry, raw. Defaults: one parameter case for REF_A, finished `applied`. Pass `cases` to replace. */
 export function servedCard(partial: Raw = {}): Raw {
   const item = (partial.item_id as string | undefined) ?? "i1";
   return {
@@ -38,8 +46,7 @@ export function servedCard(partial: Raw = {}): Raw {
     head: `${item}-head`,
     pending: null,
     deadline_ms: null,
-    applied_as: "parameter",
-    landed_on: "alpha",
+    cases: [servedCase()],
     outcome: "applied",
     reason: "",
     trace_id: "",

@@ -13,7 +13,7 @@ import { useCanvasStore } from "@/store/useCanvasStore";
 import { NOT_OFFERED_SENTENCE } from "@/lib/canvasSettings";
 import { readCanvasState, setCanvasTransport, type CanvasChangeRequest, type CanvasState } from "@/lib/canvasTransport";
 import { __resetCanvasChangeForTests } from "@/lib/useCanvasChange";
-import { REF_A, REF_B, servedCard, servedSetting, servedState } from "@/lib/canvasSettings.fixtures";
+import { REF_A, REF_B, servedCard, servedCase, servedSetting, servedState } from "@/lib/canvasSettings.fixtures";
 
 let n = 0;
 let cv = "";
@@ -115,7 +115,7 @@ describe("progress and errors", () => {
       cards: [
         servedCard({ item_id: "n", pending: "p", outcome: undefined }),
         servedCard({ item_id: "m", outcome: "applied" }),
-        servedCard({ item_id: "o", outcome: undefined, applied_as: "unaffected" }),
+        servedCard({ item_id: "o", outcome: undefined, cases: [servedCase({ applied_as: "unaffected", landed_on: null })] }),
       ],
     });
     const p = q(render(bar()).container, "[data-canvas-progress]")!;
@@ -149,7 +149,7 @@ describe("progress and errors", () => {
     put({ cards: [servedCard({ item_id: "ghost", outcome: "failed" })] });
     expect(q(render(bar()).container, "[data-canvas-not-applied-names]")!.textContent).toContain("ghost");
     cleanup();
-    put({ cards: [servedCard({ outcome: "applied", applied_as: "unaffected" })] });
+    put({ cards: [servedCard({ outcome: "applied", cases: [servedCase({ applied_as: "unaffected", landed_on: null })] })] });
     expect(q(render(bar()).container, "[data-canvas-progress]")).toBeNull();
   });
   it("shows a refused or failed change", () => {

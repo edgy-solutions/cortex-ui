@@ -1,11 +1,11 @@
 /** The pure canvas-settings rules. Expectations are literals; fixtures are COMPOSED (`canvasSettings.fixtures.ts`). */
 import { describe, it, expect } from "vitest";
 import {
-  cardPhase, canvasCardView, canvasProgress, caseSetting, classOf, formatLimit, noResultSentence, normalizeOutcome,
-  notOfferedSentence, NOT_OFFERED_GENERIC, NOT_OFFERED_SENTENCE, setSettings, shownValue,
+  cardPhase, canvasCardView, canvasProgress, classOf, formatLimit, noResultSentence, normalizeOutcome,
+  notOfferedSentence, NOT_OFFERED_GENERIC, NOT_OFFERED_SENTENCE, setSettings, settingOfCase, shownValue,
 } from "@/lib/canvasSettings";
 import { readCanvasState, type ServedCard, type ServedSetting } from "@/lib/canvasTransport";
-import { controlsWith, REF_A, REF_B, servedCard, servedSetting, servedState } from "@/lib/canvasSettings.fixtures";
+import { REF_A, REF_B, URI_A, URI_B, servedCard, servedCase, servedSetting, servedState } from "@/lib/canvasSettings.fixtures";
 
 const card = (p: Record<string, unknown> = {}): ServedCard => readCanvasState(servedState({ cards: [servedCard(p)] }))!.cards[0]!;
 const setting = (p: Record<string, unknown> = {}): ServedSetting => readCanvasState(servedState({ settings: [servedSetting(p)] }))!.settings[0]!;
@@ -38,14 +38,21 @@ describe("outcomes and wait sentences", () => {
 describe("cardPhase (17.8.1 item 7)", () => {
   it("pending is running", () => expect(cardPhase(card({ pending: "p", outcome: undefined }))).toBe("running"));
   it("an outcome is finished", () => expect(cardPhase(card({ outcome: "applied" }))).toBe("finished"));
-  it("no outcome on a parameter or filter card is not_applied", () => {
-    expect(cardPhase(card({ outcome: undefined, applied_as: "parameter" }))).toBe("not_applied");
-    expect(cardPhase(card({ outcome: undefined, applied_as: "filter" }))).toBe("not_applied");
+  it("no outcome on a card with a parameter or filter case is not_applied", () => {
+    expect(cardPhase(card({ outcome: undefined, cases: [servedCase({ applied_as: "parameter" })] }))).toBe("not_applied");
+    expect(cardPhase(card({ outcome: undefined, cases: [servedCase({ applied_as: "filter" })] }))).toBe("not_applied");
+    expect(cardPhase(card({ outcome: undefined, cases: [servedCase({ applied_as: "unaffected", landed_on: null }), servedCase({ referent: REF_B, applied_as: "filter", landed_on: "d" })] }))).toBe("not_applied");
   });
-  it("no outcome on an unaffected card is unaffected", () => expect(cardPhase(card({ outcome: undefined, applied_as: "unaffected" }))).toBe("unaffected"));
+  it("no outcome on a card whose cases are all unaffected, or with no cases, is unaffected", () => {
+    expect(cardPhase(card({ outcome: undefined, cases: [servedCase({ applied_as: "unaffected", landed_on: null })] }))).toBe("unaffected");
+    expect(cardPhase(card({ outcome: undefined, cases: [] }))).toBe("unaffected");
+  });
   it("pending wins over an outcome", () => expect(cardPhase(card({ pending: "p", outcome: "applied" }))).toBe("running"));
-  it("an outcome with applied_as unaffected is still finished", () => expect(cardPhase(card({ outcome: "applied", applied_as: "unaffected" }))).toBe("finished"));
-  it("no outcome and an unknown applied_as is unaffected", () => expect(cardPhase(card({ outcome: undefined, applied_as: "dimension" }))).toBe("unaffected"));
+  it("an outcome with only unaffected cases is still finished", () => expect(cardPhase(card({ outcome: "applied", cases: [servedCase({ applied_as: "unaffected", landed_on: null })] }))).toBe("finished"));
+  it("no outcome and an unknown applied_as in a case is unaffected", () => expect(cardPhase(card({ outcome: undefined, cases: [servedCase({ applied_as: "dimension" })] }))).toBe("unaffected"));
+  it("a per-card applied_as/landed_on with NO cases is ignored: unaffected", () => {
+    expect(cardPhase(card({ outcome: undefined, cases: undefined, applied_as: "parameter", landed_on: "alpha" }))).toBe("unaffected");
+  });
 });
 
 describe("notOfferedSentence", () => {
@@ -60,36 +67,21 @@ describe("notOfferedSentence", () => {
   });
 });
 
-describe("caseSetting (display only)", () => {
+describe("settingOfCase (display only)", () => {
   const A = setting({ referent: REF_A, kind: "one", label: "Alpha", value: "a1" });
   const B = setting({ referent: REF_B, kind: "one", label: "Beta", value: "b1", value_label: "Beta one" });
   const unsetA2 = setting({ referent: REF_A, kind: "many", value: null, value_label: null });
-  const ctl = controlsWith({
-    params: [{ name: "alpha", referent: REF_A, kind: "one" }, { name: "kk", referent: REF_B, kind: "one" }],
-    dimensions: [{ dimension: "dim", refers_to: { class: REF_B }, uses: [] }],
-  });
+  const cs = (p: Record<string, unknown> = {}) => card({ cases: [servedCase(p)] }).cases[0]!;
 
-  it("parameter: found by the param's class and kind", () => {
-    expect(caseSetting(card({ applied_as: "parameter", landed_on: "alpha" }), [B, A], ctl)).toBe(A);
-    expect(caseSetting(card({ applied_as: "parameter", landed_on: "kk" }), [A, B], ctl)).toBe(B);
+  it("the set setting with the same referent AND kind", () => {
+    expect(settingOfCase(cs({ referent: REF_A, kind: "one" }), [B, A])).toBe(A);
+    expect(settingOfCase(cs({ referent: REF_B, kind: "one" }), [A, B])).toBe(B);
   });
-  it("parameter: same class but another kind falls to the single-set fallback, or null with two set", () => {
-    const ctlMany = controlsWith({ params: [{ name: "alpha", referent: REF_A, kind: "many" }] });
-    expect(caseSetting(card({ landed_on: "alpha" }), [A], ctlMany)).toBe(A);
-    expect(caseSetting(card({ landed_on: "alpha" }), [A, B], ctlMany)).toBeNull();
-  });
-  it("filter: found by the dimension's refers_to class", () => {
-    expect(caseSetting(card({ applied_as: "filter", landed_on: "dim" }), [A, B], ctl)).toBe(B);
-  });
+  it("same referent, another kind: null", () => expect(settingOfCase(cs({ referent: REF_A, kind: "many" }), [A, B])).toBeNull());
+  it("no such referent: null", () => expect(settingOfCase(cs({ referent: "urn:x:none" }), [A, B])).toBeNull());
   it("unset settings are ignored", () => {
     expect(setSettings([A, unsetA2, B])).toEqual([A, B]);
-    expect(caseSetting(card({ landed_on: "zzz" }), [unsetA2, B], ctl)).toBe(B);
-    expect(caseSetting(card({ landed_on: "alpha" }), [unsetA2], ctl)).toBeNull();
-  });
-  it("two set and no controls is null; one set and no controls is that one", () => {
-    expect(caseSetting(card(), [A, B], undefined)).toBeNull();
-    expect(caseSetting(card(), [A], undefined)).toBe(A);
-    expect(caseSetting(card(), [A, unsetA2], undefined)).toBe(A);
+    expect(settingOfCase(cs({ referent: REF_A, kind: "many" }), [unsetA2, B])).toBeNull();
   });
   it("shownValue: the label, else the value, else empty", () => {
     expect(shownValue(B)).toBe("Beta one");
@@ -107,8 +99,9 @@ describe("canvasProgress", () => {
         servedCard({ item_id: "ok", outcome: "applied" }),
         servedCard({ item_id: "vr", outcome: "value_refused" }),
         servedCard({ item_id: "ny", outcome: undefined }),
-        servedCard({ item_id: "un", outcome: undefined, applied_as: "unaffected" }),
-        servedCard({ item_id: "unf", outcome: "applied", applied_as: "unaffected" }),
+        servedCard({ item_id: "un", outcome: undefined, cases: [servedCase({ applied_as: "unaffected", landed_on: null })] }),
+        servedCard({ item_id: "unf", outcome: "applied", cases: [servedCase({ applied_as: "unaffected", landed_on: null })] }),
+        servedCard({ item_id: "nocases", outcome: undefined, cases: [] }),
       ],
     }),
   )!.cards;
@@ -124,32 +117,49 @@ describe("canvasProgress", () => {
 });
 
 describe("canvasCardView", () => {
-  const A = setting({ referent: REF_A, kind: "one", label: "Alpha", value: "a2", value_label: "Alpha two" });
-  const B = setting({ referent: REF_B, kind: "one", label: "Beta", value: "b1", value_label: "Beta one" });
-  const ctl = controlsWith({ params: [{ name: "alpha", referent: REF_A, kind: "one" }], dimensions: [{ dimension: "dim", refers_to: REF_B, uses: [] }] });
+  const A = setting({ referent: URI_A, kind: "one", label: "Alpha", value: "a2", value_label: "Alpha two" });
+  const B = setting({ referent: URI_B, kind: "one", label: "Beta", value: "b1", value_label: "Beta one" });
+  const caseA = (p: Record<string, unknown> = {}) => servedCase({ referent: URI_A, kind: "one", applied_as: "parameter", landed_on: "alpha", ...p });
+  const caseB = (p: Record<string, unknown> = {}) => servedCase({ referent: URI_B, kind: "one", applied_as: "unaffected", landed_on: null, ...p });
+  const view = (p: Record<string, unknown>, settings: ServedSetting[] = [A, B]) => canvasCardView(card(p), settings);
 
-  it("fromCanvas for a finished, applied parameter card", () => {
-    expect(canvasCardView(card({ landed_on: "alpha" }), [A, B], ctl)).toEqual({ fromCanvas: { alpha: { label: "Alpha", valueLabel: "Alpha two", as: "parameter" } }, notUsed: [] });
+  it("fromCanvas for a finished, applied parameter case", () => {
+    expect(view({ cases: [caseA()] }, [A])).toEqual({ fromCanvas: { alpha: { label: "Alpha", valueLabel: "Alpha two", as: "parameter" } }, notUsed: [] });
   });
-  it("fromCanvas for a finished, applied filter card", () => {
-    expect(canvasCardView(card({ applied_as: "filter", landed_on: "dim" }), [A, B], ctl)).toEqual({ fromCanvas: { dim: { label: "Beta", valueLabel: "Beta one", as: "filter" } }, notUsed: [] });
+  it("fromCanvas for a finished, applied filter case", () => {
+    expect(view({ cases: [caseB({ applied_as: "filter", landed_on: "dim" })] })).toEqual({ fromCanvas: { dim: { label: "Beta", valueLabel: "Beta one", as: "filter" } }, notUsed: [] });
   });
-  it("not for running, not_applied or value_refused", () => {
-    expect(canvasCardView(card({ pending: "p", outcome: undefined }), [A], ctl)).toBeUndefined();
-    expect(canvasCardView(card({ outcome: undefined }), [A], ctl)).toBeUndefined();
-    expect(canvasCardView(card({ outcome: "value_refused" }), [A], ctl)).toBeUndefined();
-    expect(canvasCardView(card({ outcome: "measure_refused" }), [A], ctl)).toBeUndefined();
+  it("two set settings: A parameter, B unaffected, applied: exactly A's key, notUsed exactly [B's label]", () => {
+    const v = view({ cases: [caseA(), caseB()] })!;
+    expect(v.fromCanvas).toEqual({ alpha: { label: "Alpha", valueLabel: "Alpha two", as: "parameter" } });
+    expect(v.notUsed).toEqual(["Beta"]);
   });
-  it("not when the case does not resolve or landed_on is missing", () => {
-    expect(canvasCardView(card({ landed_on: "alpha" }), [A, B], undefined)).toBeUndefined();
-    expect(canvasCardView(card({ landed_on: "" }), [A], ctl)).toBeUndefined();
+  it("the same card running: fromCanvas empty, notUsed still [B]", () => {
+    expect(view({ pending: "p", outcome: undefined, cases: [caseA(), caseB()] })).toEqual({ fromCanvas: {}, notUsed: ["Beta"] });
   });
-  it("notUsed: an unaffected card with exactly one set setting", () => {
-    expect(canvasCardView(card({ outcome: undefined, applied_as: "unaffected" }), [A], ctl)).toEqual({ fromCanvas: {}, notUsed: ["Alpha"] });
-    expect(canvasCardView(card({ outcome: undefined, applied_as: "unaffected" }), [setting({ label: "", value: "a1" })], ctl)!.notUsed).toEqual([REF_A]);
+  it("not_applied and measure_refused: fromCanvas empty, notUsed kept", () => {
+    expect(view({ outcome: undefined, cases: [caseA(), caseB()] })).toEqual({ fromCanvas: {}, notUsed: ["Beta"] });
+    expect(view({ outcome: "measure_refused", cases: [caseA(), caseB()] })).toEqual({ fromCanvas: {}, notUsed: ["Beta"] });
   });
-  it("notUsed: not with two set, and not when the only one is unset", () => {
-    expect(canvasCardView(card({ outcome: undefined, applied_as: "unaffected" }), [A, B], ctl)).toBeUndefined();
-    expect(canvasCardView(card({ outcome: undefined, applied_as: "unaffected" }), [setting({ value: null })], ctl)).toBeUndefined();
+  it("value_refused with a parameter case: fromCanvas empty", () => {
+    expect(view({ outcome: "value_refused", cases: [caseA()] })).toBeUndefined();
+    expect(view({ outcome: "value_refused", cases: [caseA(), caseB()] })!.fromCanvas).toEqual({});
+  });
+  it("a case matching no set setting gives no entry either way", () => {
+    expect(view({ cases: [caseA({ referent: "https://example.test/ont#Gamma" }), caseB({ referent: "https://example.test/ont#Delta" })] })).toBeUndefined();
+    expect(view({ cases: [caseA()] }, [setting({ referent: URI_A, kind: "one", value: null, value_label: null })])).toBeUndefined();
+    expect(view({ cases: [caseB()] }, [setting({ referent: URI_B, kind: "one", value: null, value_label: null })])).toBeUndefined();
+  });
+  it("a kind mismatch with the same referent gives no entry", () => {
+    expect(view({ cases: [caseA({ kind: "many" }), caseB({ kind: "many" })] })).toBeUndefined();
+  });
+  it("landed_on missing: no fromCanvas row", () => {
+    expect(view({ cases: [caseA({ landed_on: "" })] }, [A])).toBeUndefined();
+  });
+  it("notUsed uses the referent when the label is empty", () => {
+    expect(view({ cases: [caseB()] }, [setting({ referent: URI_B, kind: "one", label: "", value: "b1" })])!.notUsed).toEqual([URI_B]);
+  });
+  it("no cases key: no view (unaffected, nothing claimed)", () => {
+    expect(view({ cases: undefined, applied_as: "parameter", landed_on: "alpha" })).toBeUndefined();
   });
 });

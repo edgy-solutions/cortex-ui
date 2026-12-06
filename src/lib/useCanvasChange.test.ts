@@ -14,7 +14,7 @@ import { useCanvasStore } from "@/store/useCanvasStore";
 import { canvasCardKey, CANVAS_WAIT_FALLBACK_MS, CANVAS_WAIT_GRACE_MS } from "@/lib/canvasSettings";
 import { readCanvasState, setCanvasTransport, type CanvasChangeRequest, type CanvasReply, type CanvasState, type CanvasTransport } from "@/lib/canvasTransport";
 import { applyCanvasState, rerunCanvasCard, requestCanvasChange, __resetCanvasChangeForTests } from "@/lib/useCanvasChange";
-import { controlsWith, REF_A, REF_B, servedCard, servedSetting, servedState } from "@/lib/canvasSettings.fixtures";
+import { REF_A, REF_B, servedCard, servedCase, servedSetting, servedState } from "@/lib/canvasSettings.fixtures";
 
 const st = () => useCanvasStore.getState();
 let n = 0;
@@ -261,17 +261,24 @@ describe("a card's head", () => {
 });
 
 describe("rerunCanvasCard", () => {
-  it("sends the case setting's CURRENT value at the stored version", async () => {
+  it("sends the first parameter/filter case's setting, at its CURRENT value and the stored version", async () => {
     const sets = [servedSetting({ value: "a2", offered: [] }), servedSetting({ referent: REF_B, kind: "one", label: "Beta", value: "b1", value_label: "B one", offered: [] })];
-    applyCanvasState(cv, S({ setting_version: 7, settings: sets, cards: [servedCard({ item_id: "i1", head: "i1", outcome: undefined, landed_on: "kk" })] }));
-    st().setCanvasDrawn(canvasCardKey(cv, "i1"), "i1");
-    useCanvasStore.setState({ controls: { i1: controlsWith({ params: [{ name: "kk", referent: REF_B, kind: "one" }] }) } });
+    const cases = [servedCase({ applied_as: "unaffected", landed_on: null }), servedCase({ referent: REF_B, landed_on: "kk" })];
+    applyCanvasState(cv, S({ setting_version: 7, settings: sets, cards: [servedCard({ item_id: "i1", head: "i1", outcome: undefined, cases })] }));
     await rerunCanvasCard(cv, "i1");
     expect(calls).toEqual([{ canvasId: cv, settingVersion: 7, setting: { referent: REF_B, kind: "one", value: "b1" } }]);
   });
-  it("with no case it falls to the first set setting in served order", async () => {
+  it("a case naming no set setting is skipped; the next qualifying case is used", async () => {
+    const sets = [servedSetting({ value: "a2", offered: [] }), servedSetting({ referent: REF_B, kind: "one", value: "b1", offered: [] })];
+    const cases = [servedCase({ referent: "urn:x:none", landed_on: "z" }), servedCase({ referent: REF_B, kind: "many", landed_on: "y" }), servedCase({ referent: REF_B, applied_as: "filter", landed_on: "dim" })];
+    applyCanvasState(cv, S({ settings: sets, cards: [servedCard({ item_id: "i1", head: "i1", outcome: undefined, cases })] }));
+    await rerunCanvasCard(cv, "i1");
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.setting).toEqual({ referent: REF_B, kind: "one", value: "b1" });
+  });
+  it("with no parameter/filter case it falls to the first set setting in served order", async () => {
     const sets = [servedSetting({ value: null, value_label: null }), servedSetting({ referent: REF_B, value: "b1", offered: [] }), servedSetting({ referent: "urn:x:C", value: "c1", offered: [] })];
-    applyCanvasState(cv, S({ settings: sets, cards: [servedCard({ item_id: "i1", head: "i1", outcome: undefined })] }));
+    applyCanvasState(cv, S({ settings: sets, cards: [servedCard({ item_id: "i1", head: "i1", outcome: undefined, cases: [servedCase({ applied_as: "unaffected", landed_on: null })] })] }));
     await rerunCanvasCard(cv, "i1");
     expect(calls).toHaveLength(1);
     expect(calls[0]!.setting).toEqual({ referent: REF_B, kind: "one", value: "b1" });

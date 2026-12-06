@@ -11,7 +11,14 @@
  *   409 {detail:{error:"setting_version_stale", ...B}}  (redraw from it, no second GET)
  *
  * Body B: {setting_version, settings:[{referent,kind,label,value,value_label,offered:[{value,label}],not_offered?}],
- *          cards:[{item_id,head,pending,deadline_ms,applied_as,landed_on,outcome,reason,trace_id}]}
+ *          cards:[{item_id,head,pending,deadline_ms,cases:[{referent,kind,applied_as,landed_on}],outcome,reason,trace_id}]}
+ *
+ * `cases[]`: one entry per SET setting on each card the change reaches, keyed by (referent, kind) like
+ * `settings[]`. `applied_as` is parameter|filter|unaffected; `landed_on` is the card's parameter name, the
+ * dimension name, or null for unaffected. A refusal is never an `applied_as` (a refused value on a parameter is
+ * `applied_as:"parameter"` with the card's outcome `value_refused`). `outcome`, `pending`, `deadline_ms` and
+ * `trace_id` stay per card. There is no per-card `applied_as`/`landed_on`: read `cases[]` only.
+ * Lane 1, 2026-12-06 (answer to packet 1046ba9a).
  */
 
 export interface OfferedValue {
@@ -31,13 +38,19 @@ export interface ServedSetting {
 
 export type AppliedAs = "parameter" | "filter" | "unaffected";
 
+export interface ServedCase {
+  referent: string;
+  kind: string;
+  appliedAs: AppliedAs;
+  landedOn: string | null;
+}
+
 export interface ServedCard {
   itemId: string;
   head: string;
   pending: string | null;
   deadlineMs: number | null;
-  appliedAs: AppliedAs;
-  landedOn: string | null;
+  cases: ServedCase[];
   outcome?: string;
   reason?: string;
   traceId: string | null;
@@ -110,6 +123,20 @@ function readSetting(e: unknown): ServedSetting | null {
   };
 }
 
+function readCases(raw: unknown): ServedCase[] {
+  const out: ServedCase[] = [];
+  if (!Array.isArray(raw)) return out;
+  const seen = new Set<string>();
+  for (const e of raw) {
+    if (!isRecord(e) || !nonEmpty(e.referent) || !nonEmpty(e.kind)) continue;
+    const key = JSON.stringify([e.referent, e.kind]);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ referent: e.referent, kind: e.kind, appliedAs: normalizeAppliedAs(e.applied_as), landedOn: nonEmpty(e.landed_on) ? e.landed_on : null });
+  }
+  return out;
+}
+
 function readCard(e: unknown): ServedCard | null {
   if (!isRecord(e) || !nonEmpty(e.item_id)) return null;
   return {
@@ -117,8 +144,7 @@ function readCard(e: unknown): ServedCard | null {
     head: nonEmpty(e.head) ? e.head : e.item_id,
     pending: nonEmpty(e.pending) ? e.pending : null,
     deadlineMs: typeof e.deadline_ms === "number" && Number.isFinite(e.deadline_ms) && e.deadline_ms >= 0 ? e.deadline_ms : null,
-    appliedAs: normalizeAppliedAs(e.applied_as),
-    landedOn: nonEmpty(e.landed_on) ? e.landed_on : null,
+    cases: readCases(e.cases),
     ...(nonEmpty(e.outcome) ? { outcome: e.outcome } : {}),
     ...(nonEmpty(e.reason) ? { reason: e.reason } : {}),
     traceId: nonEmpty(e.trace_id) ? e.trace_id : null,
@@ -152,6 +178,9 @@ function reasonOf(raw: unknown): string {
   if (typeof d === "string") return d;
   if (isRecord(d)) for (const k of ["message", "reason", "detail"]) if (typeof d[k] === "string") return d[k] as string;
   for (const k of ["message", "reason"]) if (typeof raw[k] === "string") return raw[k] as string;
+  // No sentence: the server's CODE, verbatim.
+  if (isRecord(d)) for (const k of ["cause", "error"]) if (nonEmpty(d[k])) return d[k] as string;
+  for (const k of ["cause", "error"]) if (nonEmpty(raw[k])) return raw[k] as string;
   return "";
 }
 

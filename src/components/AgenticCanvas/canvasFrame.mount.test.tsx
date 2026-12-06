@@ -28,7 +28,7 @@ const { setCanvasTransport } = await import("@/lib/canvasTransport");
 const { readCanvasState } = await import("@/lib/canvasTransport");
 const { noResultSentence } = await import("@/lib/canvasSettings");
 const { __resetCanvasChangeForTests } = await import("@/lib/useCanvasChange");
-const { servedCard, servedSetting, servedState, REF_A } = await import("@/lib/canvasSettings.fixtures");
+const { servedCard, servedCase, servedSetting, servedState, REF_A, URI_A, URI_B } = await import("@/lib/canvasSettings.fixtures");
 
 const CV = "canvas-under-test";
 const ITEM = "item-under-test";
@@ -73,8 +73,18 @@ describe("AnswerBody wraps itself in the canvas frame, by the served phase", () 
     expect(q("[data-canvas-updating]")!.textContent).toBe("updating to Alpha: Alpha one");
     expect(q("[data-canvas-card-status] .opacity-50")).not.toBeNull();
   });
+  it("running with two cases shows one 'updating to' per case, in served order, each marked data-canvas-case", () => {
+    put(
+      { pending: "p1", outcome: undefined, cases: [servedCase({ referent: URI_A, landed_on: "alpha" }), servedCase({ referent: URI_B, applied_as: "filter", landed_on: "beta" })] },
+      { settings: [servedSetting({ referent: URI_A }), servedSetting({ referent: URI_B, label: "Beta", value: "b1", value_label: "Beta one" })] },
+    );
+    draw();
+    const els = [...document.querySelectorAll("[data-canvas-updating]")] as HTMLElement[];
+    expect(els.map((e) => e.getAttribute("data-canvas-case"))).toEqual(["alpha", "beta"]);
+    expect(els.map((e) => e.textContent)).toEqual(["updating to Alpha: Alpha one", "updating to Beta: Beta one"]);
+  });
   it("running with two settings set and no case says just 'updating'", () => {
-    put({ pending: "p1", outcome: undefined, landed_on: "" }, { settings: [servedSetting(), servedSetting({ referent: "urn:x:B", label: "Beta" })] });
+    put({ pending: "p1", outcome: undefined, cases: [] }, { settings: [servedSetting(), servedSetting({ referent: "urn:x:B", label: "Beta" })] });
     draw();
     expect(q("[data-canvas-updating]")!.textContent).toBe("updating");
   });
@@ -93,7 +103,7 @@ describe("AnswerBody wraps itself in the canvas frame, by the served phase", () 
     expect(interp()).toBeNull();
   });
   it("measure_refused keeps the figures dimmed with the value they were computed with, and the reason", () => {
-    put({ outcome: "measure_refused", reason: "Cannot compute.", landed_on: "alpha" });
+    put({ outcome: "measure_refused", reason: "Cannot compute." });
     draw();
     expect(status()).toBe("measure_refused");
     expect(interp()).not.toBeNull();
@@ -133,7 +143,7 @@ describe("AnswerBody wraps itself in the canvas frame, by the served phase", () 
     expect(status()).toBeNull();
     expect(a.container.firstElementChild).toBe(interp());
     cleanup();
-    put({ outcome: undefined, applied_as: "unaffected" });
+    put({ outcome: undefined, cases: [servedCase({ applied_as: "unaffected", landed_on: null })] });
     const b = draw();
     expect(status()).toBeNull();
     expect(b.container.firstElementChild).toBe(interp());
