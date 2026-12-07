@@ -472,12 +472,21 @@ export function StageCard({
         {/* Body: the answer. The turn happens one level up, on the card as a whole — see
             the faces in the render root. */}
         <div ref={bodyRef} className="flex-1 min-h-0 overflow-hidden relative">
-          {showBody && sized ? (
+          {/* A PENDING TASK IS DRAWN FULL SIZE, as a resized card is. Its option row is pinned to the
+              bottom of the visible area (ApprovalTaskCard), and `position: sticky` under FitBox's
+              `transform: scale` is misplaced: measured in Chromium, the row rested at 45-60% of the
+              height over the warnings and scrolled out of view under long ones (Chris, 2026-12-07:
+              "full size for pending task cards"). A decided task has no row and shrinks again. */}
+          {showBody && (sized || taskPending) ? (
             // PANEL. The card was given room; the content uses it. No scaling, so a chart fills
             // the width it was allotted instead of being letterboxed inside it. Overflow scrolls
             // rather than clipping, because a card sized slightly too small should still be
             // readable — the alternative is content silently cut off with nothing saying so.
-            <div className="absolute inset-0 overflow-auto custom-scrollbar p-3">
+            // NO BOTTOM PADDING UNDER A PENDING TASK: Chromium pins a sticky row to the scroller's
+            // CONTENT box, so `p-3` left the option row floating 12px up with warning text showing
+            // beneath it (measured 12.5px, 2026-12-07). The card's own p-6 keeps the end of the scroll
+            // from touching the edge.
+            <div className={`absolute inset-0 overflow-auto custom-scrollbar ${taskPending ? "px-3 pt-3" : "p-3"}`} data-stage-panel>
               <div className="[&_.glass-panel]:!my-0 [&_.grid]:!gap-3">
                 <AskedSection artifact={artifact} />
                 <AnswerBody artifact={artifact} components={components} hidePersona canvasId={canvasId} canvasItemId={canvasItemId} />
@@ -567,16 +576,20 @@ export function StageCard({
           )}
           <span
             className={
-              "flex items-center gap-1.5 text-[10px] font-mono text-slate-500 truncate italic " +
+              "flex items-center gap-1.5 text-[10px] font-mono text-slate-500 italic " +
               // THE CAP IS FOR SHARING, NOT DECORATION. It exists so the question cannot crowd
               // out the interpretation beside it; with nothing beside it, capping at 55% clips a
               // phrase there is room to read in full.
-              (showsStrip ? "max-w-[55%]" : "min-w-0 flex-1 justify-end")
+              (showsStrip ? "min-w-0 max-w-[55%]" : "min-w-0 flex-1 justify-end")
             }
             title={artifact.question_text || undefined}
           >
             <GitBranch className="w-2.5 h-2.5 text-slate-600 flex-shrink-0 not-italic" />
-            {artifact.question_text || "—"}
+            {/* THE TEXT TRUNCATES, NOT THE FLEX BOX. `truncate` on the flex row could not draw an
+                ellipsis (a flex container's text is an anonymous item), and `justify-end` pushed the
+                overflow out of the START, so a long question lost its first words (Chris, asset 1010,
+                2026-12-06). The text's own min-w-0 span shrinks to fit and ends in "…". */}
+            <span className="min-w-0 truncate" data-stage-question>{artifact.question_text || "—"}</span>
           </span>
         </div>
   
@@ -800,16 +813,20 @@ export function StageCard({
           )}
           <span
             className={
-              "flex items-center gap-1.5 text-[10px] font-mono text-slate-500 truncate italic " +
+              "flex items-center gap-1.5 text-[10px] font-mono text-slate-500 italic " +
               // THE CAP IS FOR SHARING, NOT DECORATION. It exists so the question cannot crowd
               // out the interpretation beside it; with nothing beside it, capping at 55% clips a
               // phrase there is room to read in full.
-              (showsStrip ? "max-w-[55%]" : "min-w-0 flex-1 justify-end")
+              (showsStrip ? "min-w-0 max-w-[55%]" : "min-w-0 flex-1 justify-end")
             }
             title={artifact.question_text || undefined}
           >
             <GitBranch className="w-2.5 h-2.5 text-slate-600 flex-shrink-0 not-italic" />
-            {artifact.question_text || "—"}
+            {/* THE TEXT TRUNCATES, NOT THE FLEX BOX. `truncate` on the flex row could not draw an
+                ellipsis (a flex container's text is an anonymous item), and `justify-end` pushed the
+                overflow out of the START, so a long question lost its first words (Chris, asset 1010,
+                2026-12-06). The text's own min-w-0 span shrinks to fit and ends in "…". */}
+            <span className="min-w-0 truncate" data-stage-question>{artifact.question_text || "—"}</span>
           </span>
         </div>
   

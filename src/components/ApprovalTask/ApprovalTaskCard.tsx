@@ -309,7 +309,14 @@ function GenericApprovalTaskCard({ task }: { task: ApprovalTaskPayload }) {
       {isActBlocked(a) ? (
         <TaskActBlocked task={task} a={a} />
       ) : (
-        <div className="flex flex-col gap-2">
+        /* THE OPTIONS STAY IN REACH WHEN WARNINGS PUSH THEM DOWN (architect via Chris, 2026-12-06, asset
+           1010). The warnings stay above, whole; this row pins to the bottom of whatever scrolls the card.
+           A direct child of the card, so sticky has the whole card to travel in; opaque, so warning text
+           scrolling under it is hidden rather than overprinted. */
+        <div
+          className={`flex flex-col gap-2${warnings !== null ? " sticky bottom-0 z-10 -mx-6 px-6 py-3 bg-slate-900 border-t border-white/10" : ""}`}
+          {...(warnings !== null ? { "data-task-act-pinned": "" } : {})}
+        >
           <TaskActNotices a={a} />
           {/*
             THE REASON FIELD APPEARS FOR THE VERBS THAT DECLARE IT, and BEFORE the press rather

@@ -54,7 +54,7 @@ describe("the answer comes before its provenance", () => {
     // left column reserved half the row for nothing, and the question truncated into empty
     // space with room to spare.
     const footer = CARD.slice(iStrip);
-    expect(footer).toContain('showsStrip ? "max-w-[55%]" : "min-w-0 flex-1 justify-end"');
+    expect(footer).toContain('showsStrip ? "min-w-0 max-w-[55%]" : "min-w-0 flex-1 justify-end"');
     // The cap must be CONDITIONAL, never a constant class on the element.
     expect(footer).not.toMatch(/text-slate-500 truncate max-w-\[55%\]/);
   });
