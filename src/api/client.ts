@@ -45,6 +45,7 @@ import {
 import type { Operations as BffOperations } from "./generated/bff";
 import type { HeaderEdit_field, HumanTaskActRequest_reason_code } from "./generated/bff";
 import type { Operations as V1Operations } from "./generated/ingestV1";
+import { QUEUE_READ_TIMEOUT_MS } from "@/lib/queueReadBound";
 
 // ── Auth Utilities ─────────────────────────────────────────
 // The stored token has one reader, and the gate holds calls until there is one: src/auth/authGate.ts.
@@ -237,13 +238,15 @@ export async function fetchEntitlements(): Promise<Entitlements> {
  */
 export type MyQueueResponse = Resp<"GET /me/queue">;
 export async function fetchMyQueue(): Promise<MyQueueResponse> {
-  return request("GET /me/queue", {});
+  // Cancels the socket of a stalled read. The refresher settles the refresh at QUEUE_READ_TIMEOUT_MS; this fires a
+  // second later, so the sentence the person reads is the refresher's, never axios's "timeout of …ms exceeded".
+  return request("GET /me/queue", {}, { timeout: QUEUE_READ_TIMEOUT_MS + 1_000 });
 }
 
 /** The counts per kind and the total, computed by the same function that serves the list. */
 export type NeedsYouResponse = Resp<"GET /me/needs_you">;
 export async function fetchNeedsYou(): Promise<NeedsYouResponse> {
-  return request("GET /me/needs_you", {});
+  return request("GET /me/needs_you", {}, { timeout: QUEUE_READ_TIMEOUT_MS + 1_000 });
 }
 
 /**

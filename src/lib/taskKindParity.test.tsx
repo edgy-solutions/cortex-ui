@@ -276,7 +276,12 @@ describe.skipIf(!HAVE_PRODUCER)("the two orders are compared DIFFERENTLY, on pur
  * own marker.
  */
 vi.mock("@/api/client", () => ({ actOnHumanTask: vi.fn() }));
-vi.mock("@/store/useHumanTaskStore", () => ({ markTaskResolvedByTaskId: vi.fn() }));
+// The REAL store, with only the resolve stubbed: the card's notices read `queueError` from it,
+// and a mock that leaves the store out fails the render before a single verb is counted.
+vi.mock("@/store/useHumanTaskStore", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/store/useHumanTaskStore")>()),
+  markTaskResolvedByTaskId: vi.fn(),
+}));
 vi.mock("react-hot-toast", () => ({ default: { success: vi.fn(), error: vi.fn() } }));
 
 const payload = (kind: string) => ({

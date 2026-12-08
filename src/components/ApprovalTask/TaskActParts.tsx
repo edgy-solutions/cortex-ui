@@ -2,6 +2,7 @@ import type { ApprovalTaskPayload } from "./ApprovalTaskCard";
 import type { TaskAct } from "./useTaskAct";
 import { NO_DECLARATION_SERVED, taskStateWord, verbLabel } from "@/lib/taskDeclaration";
 import { PolicyRefusalNotice } from "@/components/access/PolicyRefusalNotice";
+import { useHumanTaskStore } from "@/store/useHumanTaskStore";
 
 /**
  * The parts of an APPROVAL_TASK card that say what the decision path did or will not do, shared by
@@ -133,8 +134,27 @@ export function TaskActBlocked({ task, a }: { task: ApprovalTaskPayload; a: Task
 /** A corrected menu and an inline refusal, drawn above the verbs. */
 export function TaskActNotices({ a }: { a: TaskAct }) {
   const { corrected, refusal } = a;
+  const queueError = useHumanTaskStore((s) => s.queueError);
   return (
     <>
+      {/*
+        THE TASK LIST COULD NOT BE READ, so this card may be stale (architect via Chris, 2026-12-07: "the bounded
+        queue read with a visible failure"). A task decided elsewhere leaves the canvas at the next good read;
+        while reads fail, the card that is still here says it may already be decided, beside the buttons the
+        person is about to press. The buttons stay: the server re-checks every act and refuses a decided task.
+      */}
+      {queueError !== null && (
+        <div
+          className="rounded border border-amber-500/30 bg-amber-500/5 px-3 py-2"
+          role="status"
+          data-queue-stale
+        >
+          <p className="text-[10px] font-mono uppercase tracking-widest text-amber-400/90">
+            task list not refreshed — this may already be decided
+          </p>
+          <p className="mt-1 text-[11px] text-slate-400 leading-relaxed">{queueError}</p>
+        </div>
+      )}
       {/*
         THE BUTTONS CHANGED UNDER THE READER'S HAND, so the card says why. A menu that
         silently rearranged itself after a press is worse than the refusal it is reporting:

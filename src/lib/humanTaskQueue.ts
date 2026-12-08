@@ -5,6 +5,7 @@
  * the viewer's own act, and when the tab becomes visible again after a while (`useHumanTaskSync`).
  */
 import { fetchMyQueue, fetchNeedsYou } from "@/api/client";
+import { QUEUE_READ_TIMEOUT_MS } from "@/lib/queueReadBound";
 import {
   useHumanTaskStore,
   type DelegationMarkView,
@@ -17,6 +18,20 @@ import { humanTaskFromRow, missingRequired } from "@/lib/seedHumanTasks";
 /** How stale the queue may get while the tab is open and nothing else triggered a read: long enough that a
  *  session costs two light requests per 20s, short enough that another approver's decision shows soon. */
 export const QUEUE_REFRESH_MS = 20_000;
+
+/** THE QUEUE READ IS BOUNDED (architect via Chris, 2026-12-07: "the bounded queue read with a visible failure").
+ *  A refresh in flight is JOINED by every later timed or tab-visible refresh, so a read that never answers used
+ *  to freeze them all, silently: the badge kept its last count and a card decided elsewhere stayed on the canvas
+ *  until the page was reloaded. Past this bound the refresh FAILS (the queue error, shown on the badge and on
+ *  every acting card) and the next one starts fresh. Under the refresh interval, so one stall costs one tick. */
+export { QUEUE_READ_TIMEOUT_MS };
+
+/** A queue read that did not answer within `QUEUE_READ_TIMEOUT_MS`. Its message is what the person reads. */
+export class QueueReadTimedOut extends Error {
+  constructor(ms: number) {
+    super(`the task list did not answer within ${Math.round(ms / 1000)} s`);
+  }
+}
 
 const isRec = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
@@ -103,7 +118,11 @@ export function createQueueRefresher(): QueueRefresher {
     startedAt = Date.now();
     // Taken BEFORE the requests: the snapshot is as old as its request.
     const since = useHumanTaskStore.getState().beginSnapshot();
-    const p: Promise<void> = Promise.all([fetchMyQueue(), fetchNeedsYou()])
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const bound = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new QueueReadTimedOut(QUEUE_READ_TIMEOUT_MS)), QUEUE_READ_TIMEOUT_MS);
+    });
+    const p: Promise<void> = Promise.race([Promise.all([fetchMyQueue(), fetchNeedsYou()]), bound])
       .then(([q, n]) => {
         const list = parseQueueListing(q);
         const counts = parseNeedsYou(n);
@@ -121,6 +140,7 @@ export function createQueueRefresher(): QueueRefresher {
         useHumanTaskStore.getState().failQueue(message, since);
       })
       .finally(() => {
+        clearTimeout(timer);
         if (inflight === p) inflight = null;
       });
     inflight = p;
