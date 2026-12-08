@@ -51,5 +51,7 @@ export function humanTaskFromRow(t: Record<string, unknown>): HumanTask | null {
     createdAt: Number(t.created_at ?? 0),
   };
   if ("declaration" in t) task.declaration = t.declaration;
+  // Served on every row since the 10-17 column; "" is the producer's spelling of unset, read as none.
+  if ("case_id" in t) task.caseId = typeof t.case_id === "string" && t.case_id !== "" ? t.case_id : null;
   return task;
 }

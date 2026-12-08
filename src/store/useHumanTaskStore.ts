@@ -33,6 +33,10 @@ export interface HumanTask {
   summary: string;
   requestedBy: string;
   subjectRef: string | null;
+  /** The case the task belongs to (`case_id`, architect ruling 2026-10-17): null when the row names none (the
+   *  producer's honest absent, or ""). The KEY is absent on a row served before the column. Read by the decided
+   *  -case sweep (`@/lib/decidedCaseSweep`), which re-reads the case of a task decided on this page. */
+  caseId?: string | null;
   /** Clearance-safe task payload (identifiers + reason, never notice content). Carries the
    *  triage card's `warnings` / `reason_code` — the WHY that makes a refusal actionable. */
   payload?: Record<string, unknown> | null;
@@ -98,6 +102,9 @@ interface HumanTaskState {
   applyQueue: (snapshot: QueueSnapshot, since: number) => void;
   /** A refresh requested at `since` failed: keep the rows, say why. An older failure is ignored. */
   failQueue: (message: string, since: number) => void;
+  /** Remove these rows IF they are decided (a pending row is the queue's to keep or drop, never this). The
+   *  decided-case sweep calls it once their case is no longer open; their cards leave the canvas with them. */
+  dropDecidedTasks: (ids: readonly string[]) => void;
   /** Session purge: drop every task, count and error, and refuse any snapshot requested before this
    *  call, so a previous owner's in-flight response cannot repopulate the store after the purge. */
   reset: () => void;
@@ -157,6 +164,13 @@ export const useHumanTaskStore = create<HumanTaskState>((set, get) => ({
 
   failQueue: (message, since) =>
     set((state) => (since < state.appliedSince ? {} : { queueError: message, appliedSince: since })),
+
+  dropDecidedTasks: (ids) =>
+    set((state) => {
+      const drop = new Set(ids);
+      const tasks = state.tasks.filter((t) => !(drop.has(t.id) && t.status !== "pending"));
+      return tasks.length === state.tasks.length ? {} : { tasks };
+    }),
 
   reset: () =>
     set((state) => ({
