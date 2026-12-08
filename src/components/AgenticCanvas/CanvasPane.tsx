@@ -119,6 +119,12 @@ export const CanvasPane = () => {
     // the content lens; the review yields it space. Content-sized, not a rail.
     const reviewBatchId = (components[0] as { batch?: { batch_id?: string } } | undefined)?.batch?.batch_id;
     const showEvidence = !onWorkflow && !!summonedEvidence && summonedEvidence.reviewId === reviewBatchId;
+    // NO BOTTOM PADDING UNDER A PENDING TASK'S REVIEW. Its acting row pins to the bottom
+    // (`sticky bottom-0`, ApprovalTaskCard) when warnings show, and Chromium pins sticky to
+    // the scroller's CONTENT box: with `p-6` the row rested 24px up with warning text
+    // showing beneath it. Same fix as the canvas card's scroller (StageCard
+    // `data-stage-panel`); architect via Chris, 2026-12-07: "the same fix as the canvas card".
+    const actsHere = !onWorkflow && taskRef.task_state === "pending";
     return (
       <div className="h-full w-full bg-slate-900 border-l border-white/10 flex flex-col">
         <div className="w-full flex items-center px-6 pt-4 pb-2 border-b border-white/5 gap-2 shrink-0">
@@ -153,8 +159,11 @@ export const CanvasPane = () => {
               // A touch wider + tighter padding when it's the sidebar, so the review
               // table's one-line MPN / replacement columns fit without x-scroll;
               // evidence still holds the majority. Full padding when it's full-width.
-              showEvidence ? "w-[500px] max-w-[44%] shrink-0 p-3" : "flex-1 p-6"
+              showEvidence
+                ? `w-[500px] max-w-[44%] shrink-0 ${actsHere ? "px-3 pt-3" : "p-3"}`
+                : `flex-1 ${actsHere ? "px-6 pt-6" : "p-6"}`
             } min-w-0 overflow-y-auto custom-scrollbar transition-all duration-200 ease-out`}
+            data-review-scroller
           >
             {onWorkflow ? (
               <WorkflowLens taskRef={taskRef} />
