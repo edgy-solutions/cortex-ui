@@ -26,6 +26,22 @@ import { useHumanTaskStore, type HumanTask } from "@/store/useHumanTaskStore";
 /** The producer's `stage` for a terminal case (`case_projection.project_workflow_case`). The only one that drops. */
 export const CASE_CLOSED_STAGE = "closed";
 
+/** The producer's `stage` for a failed case. The row is kept and says so (architect via Chris, 2026-12-08). */
+export const CASE_FAILED_STAGE = "failed";
+
+/** The name of the first instance whose status is `failed` and that names its workflow; else null. Never invented. */
+export function failedWorkflow(payload: unknown): string | null {
+  const instances = (payload as { instances?: unknown } | null | undefined)?.instances;
+  if (!Array.isArray(instances)) return null;
+  for (const i of instances) {
+    if (typeof i !== "object" || i === null || (i as { status?: unknown }).status !== "failed") continue;
+    const def = (i as { definition?: unknown }).definition;
+    const name = typeof def === "object" && def !== null ? (def as { name?: unknown }).name : undefined;
+    if (typeof name === "string" && name !== "") return name;
+  }
+  return null;
+}
+
 /** The decided rows that name a case, grouped by case, in first-seen order. */
 export function decidedByCase(tasks: readonly HumanTask[]): Map<string, string[]> {
   const out = new Map<string, string[]>();
@@ -68,7 +84,10 @@ export function createDecidedCaseSweep(read: Read = fetchCase): DecidedCaseSweep
       [...groups].map(async ([caseId, ids]) => {
         const r = await readBounded(caseId);
         if (disposed || r === null || !r.ok) return;
-        if (r.payload.stage === CASE_CLOSED_STAGE) useHumanTaskStore.getState().dropDecidedTasks(ids);
+        const stage = r.payload.stage;
+        if (stage === CASE_CLOSED_STAGE) useHumanTaskStore.getState().dropDecidedTasks(ids);
+        else if (stage === CASE_FAILED_STAGE) useHumanTaskStore.getState().markCaseFailure(ids, { workflow: failedWorkflow(r.payload) });
+        else if (typeof stage === "string" && stage !== "") useHumanTaskStore.getState().markCaseFailure(ids, null);
       }),
     )
       .then(() => undefined)

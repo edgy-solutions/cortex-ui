@@ -9,7 +9,7 @@
  * other referent is invented (config names the case).
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { createDecidedCaseSweep, decidedByCase, CASE_CLOSED_STAGE } from "./decidedCaseSweep";
+import { createDecidedCaseSweep, decidedByCase, CASE_CLOSED_STAGE, CASE_FAILED_STAGE, failedWorkflow } from "./decidedCaseSweep";
 import { QUEUE_READ_TIMEOUT_MS } from "./queueReadBound";
 import { humanTaskFromRow } from "./seedHumanTasks";
 import { markTaskResolvedByTaskId } from "./useTaskArtifactSync";
@@ -222,5 +222,122 @@ describe("the served case_id, read onto the row", () => {
       task("d", { caseId: null }),
     ]);
     expect([...g]).toEqual([["c1", ["a", "b"]]]);
+  });
+});
+
+// A FAILED CASE KEEPS ITS CARD AND SHOWS THE FAILURE (architect via Chris, 2026-12-08).
+const inst = (status: string, name?: string) => ({ status, ...(name === undefined ? {} : { definition: { name } }) });
+const caseWith = (stage: string | undefined, instances: unknown[]): FetchCaseResult =>
+  ({ ok: true, payload: { subject_ref: "case-widget-1", ...(stage === undefined ? {} : { stage }), instances } }) as unknown as FetchCaseResult;
+const failure = (id: string) => useHumanTaskStore.getState().tasks.find((t) => t.id === id)?.caseFailure;
+
+describe("a failed case marks its decided rows", () => {
+  it("the producer's word is `failed`", () => {
+    expect(CASE_FAILED_STAGE).toBe("failed");
+  });
+
+  it("failed with a failed instance named: row kept AND marked with that workflow", async () => {
+    seed(task("w1", { caseId: "case-widget-1" }));
+    read.mockResolvedValueOnce(caseWith("failed", [inst("completed", "other"), inst("failed", "widget-review")]));
+    await sweep.run();
+    expect(ids()).toEqual(["w1"]);
+    expect(failure("w1")).toEqual({ workflow: "widget-review" });
+  });
+
+  it("failed with no failed instance, or a failed instance named \"\": workflow null", async () => {
+    seed(task("a"), task("b"));
+    read.mockImplementation(async (c) => caseWith("failed", c === "case-a" ? [inst("running", "x")] : [inst("failed", "")]));
+    await sweep.run();
+    expect(failure("a")).toEqual({ workflow: null });
+    expect(failure("b")).toEqual({ workflow: null });
+  });
+
+  it("failed then running: the key is removed", async () => {
+    seed(task("w1"));
+    read.mockResolvedValueOnce(caseWith("failed", [inst("failed", "widget-review")]));
+    await sweep.run();
+    expect(failure("w1")).toBeDefined();
+    read.mockResolvedValueOnce(caseWith("running", []));
+    await sweep.run();
+    expect(ids()).toEqual(["w1"]);
+    expect("caseFailure" in useHumanTaskStore.getState().tasks[0]).toBe(false);
+  });
+
+  it("failed then a read with NO stage: the mark is kept", async () => {
+    seed(task("w1"));
+    read.mockResolvedValueOnce(caseWith("failed", [inst("failed", "widget-review")]));
+    await sweep.run();
+    read.mockResolvedValueOnce(caseWith(undefined, []));
+    await sweep.run();
+    expect(failure("w1")).toEqual({ workflow: "widget-review" });
+  });
+
+  it("failed then a stage of \"\": the mark is kept", async () => {
+    seed(task("w1"));
+    read.mockResolvedValueOnce(caseWith("failed", [inst("failed", "widget-review")]));
+    await sweep.run();
+    read.mockResolvedValueOnce(caseWith("", []));
+    await sweep.run();
+    expect(failure("w1")).toEqual({ workflow: "widget-review" });
+  });
+
+  it("failed then a refusal: the mark is kept", async () => {
+    seed(task("w1"));
+    read.mockResolvedValueOnce(caseWith("failed", [inst("failed", "widget-review")]));
+    await sweep.run();
+    read.mockResolvedValueOnce({ ok: false, reason: "not_found" });
+    await sweep.run();
+    expect(failure("w1")).toEqual({ workflow: "widget-review" });
+  });
+
+  it("failed then closed: the row is dropped", async () => {
+    seed(task("w1"));
+    read.mockResolvedValueOnce(caseWith("failed", [inst("failed", "widget-review")]));
+    await sweep.run();
+    read.mockResolvedValueOnce(caseWith("closed", []));
+    await sweep.run();
+    expect(ids()).toEqual([]);
+  });
+
+  it("a pending row on a failed case is never marked", async () => {
+    seed(task("w1", { status: "pending" }));
+    read.mockResolvedValue(caseWith("failed", [inst("failed", "widget-review")]));
+    await sweep.run();
+    useHumanTaskStore.getState().markCaseFailure(["w1"], { workflow: "widget-review" });
+    expect(failure("w1")).toBeUndefined();
+  });
+});
+
+describe("failedWorkflow", () => {
+  it("the FIRST failed instance that names itself wins over a later one", () => {
+    expect(failedWorkflow({ instances: [inst("failed", "first-wf"), inst("failed", "second-wf")] })).toBe("first-wf");
+  });
+  it("skips a failed instance with no name to the next that has one", () => {
+    expect(failedWorkflow({ instances: [inst("failed"), inst("failed", "second-wf")] })).toBe("second-wf");
+  });
+  it("non-array instances, non-object elements, or no payload: null", () => {
+    expect(failedWorkflow({ instances: "x" })).toBeNull();
+    expect(failedWorkflow({ instances: [null, 3, "failed"] })).toBeNull();
+    expect(failedWorkflow({})).toBeNull();
+    expect(failedWorkflow(undefined)).toBeNull();
+  });
+});
+
+describe("markCaseFailure on the store", () => {
+  it("the same value returns the same tasks array", () => {
+    seed(task("w1"));
+    const m = useHumanTaskStore.getState().markCaseFailure;
+    m(["w1"], { workflow: "widget-review" });
+    const before = useHumanTaskStore.getState().tasks;
+    m(["w1"], { workflow: "widget-review" });
+    expect(useHumanTaskStore.getState().tasks).toBe(before);
+    m(["w1"], { workflow: "other" });
+    expect(useHumanTaskStore.getState().tasks).not.toBe(before);
+  });
+  it("null on an unmarked row changes nothing", () => {
+    seed(task("w1"));
+    const before = useHumanTaskStore.getState().tasks;
+    useHumanTaskStore.getState().markCaseFailure(["w1"], null);
+    expect(useHumanTaskStore.getState().tasks).toBe(before);
   });
 });

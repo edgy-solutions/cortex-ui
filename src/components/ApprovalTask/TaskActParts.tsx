@@ -3,6 +3,7 @@ import type { TaskAct } from "./useTaskAct";
 import { NO_DECLARATION_SERVED, taskStateWord, verbLabel } from "@/lib/taskDeclaration";
 import { PolicyRefusalNotice } from "@/components/access/PolicyRefusalNotice";
 import { useHumanTaskStore } from "@/store/useHumanTaskStore";
+import { isFeatureEnabled } from "@/lib/featureFlags";
 
 /**
  * The parts of an APPROVAL_TASK card that say what the decision path did or will not do, shared by
@@ -127,7 +128,28 @@ export function TaskActBlocked({ task, a }: { task: ApprovalTaskPayload; a: Task
           {NO_DECLARATION_SERVED}
         </p>
       ) : null}
+      <CaseFailedNotice taskId={task.task_id} />
     </>
+  );
+}
+
+/*
+ * A FAILED CASE KEEPS ITS CARD AND SHOWS THE FAILURE (architect via Chris, 2026-12-08). The decided-case sweep marks
+ * the row when its case reads stage `failed`; the card says so, and names the failed instance's workflow when the case
+ * names one. No reason is shown: the case payload carries none, and none is invented. Behind `caseFailures`.
+ */
+export function CaseFailedNotice({ taskId }: { taskId: string }) {
+  const failure = useHumanTaskStore((s) => s.tasks.find((t) => t.taskId === taskId && t.status !== "pending" && t.caseFailure)?.caseFailure);
+  if (!isFeatureEnabled("caseFailures") || !failure) return null;
+  return (
+    <div className="rounded border border-red-500/30 bg-red-500/5 px-3 py-2" role="status" data-case-failed>
+      <p className="text-[10px] font-mono uppercase tracking-widest text-red-400/90">this task's case failed</p>
+      {typeof failure.workflow === "string" && failure.workflow !== "" && (
+        <p className="mt-1 text-[11px] text-slate-400 leading-relaxed">
+          failed in <span className="font-mono text-slate-300">{failure.workflow}</span>
+        </p>
+      )}
+    </div>
   );
 }
 

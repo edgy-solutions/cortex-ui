@@ -37,6 +37,10 @@ export interface HumanTask {
    *  producer's honest absent, or ""). The KEY is absent on a row served before the column. Read by the decided
    *  -case sweep (`@/lib/decidedCaseSweep`), which re-reads the case of a task decided on this page. */
   caseId?: string | null;
+  /** Set by the decided-case sweep when this row's case reads stage `failed` (architect via Chris, 2026-12-08: "A
+   *  failed case keeps its card and shows the failure."). `workflow` is the name of the instance whose status is
+   *  `failed`, verbatim, or null when none is named. Cleared when a later read gives another open stage. */
+  caseFailure?: { workflow: string | null };
   /** Clearance-safe task payload (identifiers + reason, never notice content). Carries the
    *  triage card's `warnings` / `reason_code` — the WHY that makes a refusal actionable. */
   payload?: Record<string, unknown> | null;
@@ -105,6 +109,9 @@ interface HumanTaskState {
   /** Remove these rows IF they are decided (a pending row is the queue's to keep or drop, never this). The
    *  decided-case sweep calls it once their case is no longer open; their cards leave the canvas with them. */
   dropDecidedTasks: (ids: readonly string[]) => void;
+  /** Mark (or, with null, unmark) these rows' case as failed, IF they are decided. A pending row is never touched. No new
+   *  state when nothing changes. The decided-case sweep calls it from the case it re-read. */
+  markCaseFailure: (ids: readonly string[], failure: { workflow: string | null } | null) => void;
   /** Session purge: drop every task, count and error, and refuse any snapshot requested before this
    *  call, so a previous owner's in-flight response cannot repopulate the store after the purge. */
   reset: () => void;
@@ -170,6 +177,26 @@ export const useHumanTaskStore = create<HumanTaskState>((set, get) => ({
       const drop = new Set(ids);
       const tasks = state.tasks.filter((t) => !(drop.has(t.id) && t.status !== "pending"));
       return tasks.length === state.tasks.length ? {} : { tasks };
+    }),
+
+  markCaseFailure: (ids, failure) =>
+    set((state) => {
+      const mark = new Set(ids);
+      let changed = false;
+      const tasks = state.tasks.map((t) => {
+        if (!mark.has(t.id) || t.status === "pending") return t;
+        if (failure === null) {
+          if (!("caseFailure" in t)) return t;
+          changed = true;
+          const { caseFailure: _gone, ...rest } = t;
+          void _gone;
+          return rest;
+        }
+        if (t.caseFailure !== undefined && t.caseFailure.workflow === failure.workflow) return t;
+        changed = true;
+        return { ...t, caseFailure: { workflow: failure.workflow } };
+      });
+      return changed ? { tasks } : {};
     }),
 
   reset: () =>
