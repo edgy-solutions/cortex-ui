@@ -125,18 +125,22 @@ export interface CanvasCardView {
  * fromCanvas: ONLY when phase is finished and normalizeOutcome(outcome) === "applied"; one row per case that is
  *   parameter|filter, has landedOn, and names a set setting (same referent AND kind).
  * notUsed: every "unaffected" case naming a set setting, in ANY phase (the server states it per setting).
- * Returns undefined when both are empty.
+ * Returns a view (possibly with both empty, e.g. while the case is still running or its value was refused: the
+ *   card is still ON a canvas, so its own controls stay behind the toggle) whenever AT LEAST ONE case names a set
+ *   setting; undefined only when no case does.
  */
 export function canvasCardView(c: ServedCard, settings: readonly ServedSetting[], _controls?: AnswerControls): CanvasCardView | undefined {
   const view: CanvasCardView = { fromCanvas: {}, notUsed: [] };
+  let named = false;
   const applied = cardPhase(c) === "finished" && normalizeOutcome(c.outcome) === "applied";
   for (const cs of c.cases) {
     const s = settingOfCase(cs, settings);
     if (!s) continue;
+    named = true;
     if (cs.appliedAs === "unaffected") view.notUsed.push(s.label || s.referent);
     else if (applied && cs.landedOn !== null) view.fromCanvas[cs.landedOn] = { label: s.label || cs.landedOn, valueLabel: shownValue(s), as: cs.appliedAs };
   }
-  return Object.keys(view.fromCanvas).length === 0 && view.notUsed.length === 0 ? undefined : view;
+  return named ? view : undefined;
 }
 
 /** Cortex's wait after a card is dropped or removed before it re-reads: the layout save is debounced (17.8.1 item 4). */

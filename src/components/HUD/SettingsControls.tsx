@@ -80,6 +80,24 @@ function SearchControl({ cardId, param, shown, onChoose }: { cardId: string; par
   );
 }
 
+/** One canvas-held setting, read-only; shared by the live controls and the read-only rows so they word it alike. */
+export function CanvasHeldRow({ slot, held }: { slot: string; held: CanvasCardView["fromCanvas"][string] }) {
+  return (
+    <div data-slot={slot} data-from-canvas="" data-from-canvas-as={held.as} className={ROW_CLASS}>
+      <span className="text-slate-500">{held.label}</span>
+      <span className="text-slate-300 break-all">{held.valueLabel}</span>
+      <button
+        type="button"
+        data-from-canvas-mark
+        onClick={() => (document.querySelector("[data-canvas-settings-bar]") as HTMLElement | null)?.focus()}
+        className="text-neon-cyan/80 hover:text-neon-cyan"
+      >
+        from canvas
+      </button>
+    </div>
+  );
+}
+
 export function SettingsControls({
   cardId,
   controls,
@@ -188,23 +206,7 @@ export function SettingsControls({
 
   const fromCanvasNames = canvas ? new Set(Object.keys(canvas.fromCanvas)) : new Set<string>();
   // A canvas-held value is read-only here: no override control. Clicking the mark takes you to the bar.
-  const canvasRow = (key: string) => {
-    const held = canvas!.fromCanvas[key]!;
-    return (
-      <div key={key} data-slot={key} data-from-canvas="" data-from-canvas-as={held.as} className={ROW_CLASS}>
-        <span className="text-slate-500">{held.label}</span>
-        <span className="text-slate-300 break-all">{held.valueLabel}</span>
-        <button
-          type="button"
-          data-from-canvas-mark
-          onClick={() => (document.querySelector("[data-canvas-settings-bar]") as HTMLElement | null)?.focus()}
-          className="text-neon-cyan/80 hover:text-neon-cyan"
-        >
-          from canvas
-        </button>
-      </div>
-    );
-  };
+  const canvasRow = (key: string) => <CanvasHeldRow key={key} slot={key} held={canvas!.fromCanvas[key]!} />;
   // A held key that is not a param name is a dimension filter: the same read-only row, after the param rows.
   const filterKeys = canvas ? Object.keys(canvas.fromCanvas).filter((k) => !paramNames.has(k)) : [];
   const own = canvas ? controls.params.filter((p) => !fromCanvasNames.has(p.name)) : controls.params;

@@ -14,7 +14,8 @@ import {
 import { useCanvasStore, useCurrentArtifact, useCurrentRouting } from "@/store/useCanvasStore";
 import { isFeatureEnabled } from "@/lib/featureFlags";
 import { getRerunTransport } from "@/lib/rerunTransport";
-import { ReadonlyNote, SettingsControls, UpdatingMark } from "./SettingsControls";
+import type { CanvasCardView } from "@/lib/canvasSettings";
+import { CanvasHeldRow, ReadonlyNote, SettingsControls, UpdatingMark } from "./SettingsControls";
 import { useCanvasCardView } from "@/lib/useCanvasCardView";
 import { useInterviewStore } from "@/store/useInterviewStore";
 import { ConfidenceBar } from "./ConfidenceBar";
@@ -311,14 +312,34 @@ function SettingsSection({
       {live && status === "readonly" && <ReadonlyNote cardId={cardId} />}
       {useControls ? (
         <SettingsControls cardId={cardId} controls={controls!} rows={rows} canvas={canvas} renderRow={(row) => <SettingsRow row={row} artifact={artifact} />} />
-      ) : rows.length === 0 ? (
-        <p className="ml-[22px] text-[11px] font-mono text-slate-600 italic">
-          No settings recorded for this answer.
-        </p>
       ) : (
-        rows.map((row) => <SettingsRow key={row.slot} row={row} artifact={artifact} />)
+        <ReadOnlyRows rows={rows} artifact={artifact} canvas={canvas} />
       )}
     </div>
+  );
+}
+
+/** The read-only rows: recorded rows, with a canvas-held slot replaced by the bar's value (keyed by the server's landed_on). */
+function ReadOnlyRows({ rows, artifact, canvas }: { rows: ReturnType<typeof interpretationRows>; artifact: Artifact | null; canvas: CanvasCardView | undefined }) {
+  const held = canvas ? Object.keys(canvas.fromCanvas) : [];
+  const recorded = rows.filter((r) => !held.includes(r.slot));
+  if (recorded.length === 0 && held.length === 0) {
+    return (
+      <p className="ml-[22px] text-[11px] font-mono text-slate-600 italic">
+        No settings recorded for this answer.
+      </p>
+    );
+  }
+  return (
+    <>
+      {held.map((k) => <CanvasHeldRow key={k} slot={k} held={canvas!.fromCanvas[k]!} />)}
+      {recorded.map((row) => <SettingsRow key={row.slot} row={row} artifact={artifact} />)}
+      {canvas?.notUsed.map((label) => (
+        <p key={label} data-canvas-not-used className="ml-[22px] text-[11px] font-mono text-slate-500">
+          {label}: not used by this card
+        </p>
+      ))}
+    </>
   );
 }
 

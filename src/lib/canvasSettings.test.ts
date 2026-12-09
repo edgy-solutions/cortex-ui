@@ -142,7 +142,8 @@ describe("canvasCardView", () => {
     expect(view({ outcome: "measure_refused", cases: [caseA(), caseB()] })).toEqual({ fromCanvas: {}, notUsed: ["Beta"] });
   });
   it("value_refused with a parameter case: fromCanvas empty", () => {
-    expect(view({ outcome: "value_refused", cases: [caseA()] })).toBeUndefined();
+    // A case still names a set setting, so the card is on a canvas: a view with empty rows (its own controls stay hidden).
+    expect(view({ outcome: "value_refused", cases: [caseA()] })).toEqual({ fromCanvas: {}, notUsed: [] });
     expect(view({ outcome: "value_refused", cases: [caseA(), caseB()] })!.fromCanvas).toEqual({});
   });
   it("a case matching no set setting gives no entry either way", () => {
@@ -154,7 +155,11 @@ describe("canvasCardView", () => {
     expect(view({ cases: [caseA({ kind: "many" }), caseB({ kind: "many" })] })).toBeUndefined();
   });
   it("landed_on missing: no fromCanvas row", () => {
-    expect(view({ cases: [caseA({ landed_on: "" })] }, [A])).toBeUndefined();
+    // The case names set A, so the card is on a canvas with nothing to show: empty rows, not undefined.
+    expect(view({ cases: [caseA({ landed_on: "" })] }, [A])).toEqual({ fromCanvas: {}, notUsed: [] });
+  });
+  it("a running card whose case names set A: a view with empty fromCanvas (own controls must not show)", () => {
+    expect(view({ pending: "p", outcome: undefined, cases: [caseA()] }, [A])).toEqual({ fromCanvas: {}, notUsed: [] });
   });
   it("notUsed uses the referent when the label is empty", () => {
     expect(view({ cases: [caseB()] }, [setting({ referent: URI_B, kind: "one", label: "", value: "b1" })])!.notUsed).toEqual([URI_B]);

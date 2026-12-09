@@ -1,7 +1,8 @@
 /**
  * What a card shows of its canvas's set settings (`canvasSettings` flag): the value it holds read-only
  * where the server says it landed, and the one set setting it does not follow. `undefined` off the canvas,
- * with the flag off, with no canvas transport, or when the served body gives the card nothing to show.
+ * with the flag off, with no canvas transport, or when no case of the card names a set setting. A card whose case names one but has nothing to show yet
+ * (still running, value refused) gets a view with empty rows: it is on a canvas, its own controls stay hidden.
  */
 import { useMemo } from "react";
 import { canvasCardKey, canvasCardView, type CanvasCardView } from "@/lib/canvasSettings";
