@@ -27,6 +27,7 @@ import {
 import { readTaskKindsResponse } from "@/lib/taskDeclaration";
 import { DRILL_DOWNLOAD_PATH, DRILL_PAGE_VERB, type DrillDownloadParams, type DrillFile, type DrillPageParams } from "@/lib/drillRows";
 import { readAskableMeasures, readAskableRefusal, type AskableRead } from "@/lib/askableMeasures";
+import { EXAMPLE_QUESTIONS_PATH, readExampleQuestions, type ExamplesRead } from "@/lib/exampleQuestions";
 import type { SendCell } from "@/lib/sendReadiness";
 import { readSeedConflict, type AskBearingRefusal } from "@/lib/askBearingRefusal";
 import { readPolicyRefusal, type PolicyRefusal } from "@/lib/policyRefusal";
@@ -1125,6 +1126,24 @@ export async function fetchAskableMeasures(cell?: SendCell): Promise<AskableRead
     return readAskableMeasures(await request("GET /askable_measures", args, { paramsSerializer: { indexes: null } }));
   } catch (e) {
     // A refusal the server SAID is not "unreachable": the person sees the served reason, never an empty list.
+    const refusal = readAskableRefusal(e);
+    return refusal ? { kind: "refused", refusal } : null;
+  }
+}
+
+/**
+ * The example questions the caller can try (`GET /example_questions`, invincible-agent #754 at c37bcab3), read by
+ * `readExampleQuestions`. Not in the BFF snapshot at the sibling pin (f7c3f5e6), so NOT_TRANSPORT in the request
+ * seal and the path is spelled once in src/lib/exampleQuestions.ts. The shared `api` instance, so the bearer
+ * attaches. The cell is the ask's, sent as fetchAskableMeasures sends it: both keys or neither, repeated keys.
+ * null = unreachable, distinct from every served state; a refusal the server SAID is read as one.
+ */
+export async function fetchExampleQuestions(cell?: SendCell): Promise<ExamplesRead | null> {
+  try {
+    const params = cell ? { active_persona: cell.active_persona, active_domains: cell.active_domains } : undefined;
+    const { data } = await api.get<unknown>(EXAMPLE_QUESTIONS_PATH, { params, paramsSerializer: { indexes: null } });
+    return readExampleQuestions(data);
+  } catch (e) {
     const refusal = readAskableRefusal(e);
     return refusal ? { kind: "refused", refusal } : null;
   }

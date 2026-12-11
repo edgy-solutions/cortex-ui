@@ -365,6 +365,7 @@ const NOT_TRANSPORT: Record<string, string> = {
   fileAccessProposal: "POST /access/proposals: CORTEX-PROPOSED (ADR-0062 section 7, Draft; docs/specs/access-request-cards.md), not in the BFF snapshot yet; the wire is spelled once in src/lib/accessProposal.ts and sealed by accessProposal.test.ts",
   fetchIllustrationContent: "GET {content_path}: producer-chosen path from an ILLUSTRATION payload, guarded by gatewayRelativePath; not a BFF op (consumed-routes.md, 'Not BFF routes')",
   downloadDrillRows: "POST /finance/drill_rows/download (invincible-agent #603, in 0.4.94 at 8c63f83a), not in the BFF snapshot at the sibling pin; the path is spelled once in src/lib/drillRows.ts and the request is sealed by src/components/drill/DrillPanel.test.tsx",
+  fetchExampleQuestions: "GET /example_questions (invincible-agent #754 at c37bcab3, on master at dae054f7), not in the BFF snapshot at the sibling pin; the path is spelled once in src/lib/exampleQuestions.ts and the request is sealed by src/api/client.exampleQuestions.test.ts",
   fetchCaseArtifact: "GET {output_artifact.uri}: the URI the case payload carries (GET /cases/{case_id}/action, a declared op reached untyped through the shared api instance, bearer attached), guarded by gatewayRelativePath",
 };
 

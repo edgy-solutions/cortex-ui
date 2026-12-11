@@ -46,6 +46,18 @@ export type AskableRead =
   | { kind: "ready"; rows: AskableRow[]; unreadableRows: number; invalid: Invalid[]; cell: AskableCell };
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+
+/**
+ * A served `invalid` list (MenuBlockInvalid: `{source, reason}`), shared by every menu-block route. Absent reads
+ * as none; a non-list is null (the caller's reply is unreadable); an entry of another shape is dropped.
+ */
+export function readInvalidList(v: unknown): Invalid[] | null {
+  if (v === undefined) return [];
+  if (!Array.isArray(v)) return null;
+  return v.flatMap((e): Invalid[] =>
+    isObj(e) && typeof e.source === "string" && typeof e.reason === "string" ? [{ source: e.source, reason: e.reason }] : [],
+  );
+}
 const optStr = (v: unknown): string | null => (typeof v === "string" && v !== "" ? v : null);
 
 function readRow(raw: unknown): AskableRow | null {
@@ -74,15 +86,8 @@ export function readAskableMeasures(data: unknown): AskableRead {
   if (!Array.isArray(data.domains) || !data.domains.every((d) => typeof d === "string")) return { kind: "unreadable" };
   if (typeof data.cell_source !== "string" || data.cell_source === "") return { kind: "unreadable" };
   const cell: AskableCell = { persona: data.persona, domains: [...(data.domains as string[])], cellSource: data.cell_source };
-  let invalid: Invalid[] = [];
-  if (data.invalid !== undefined) {
-    if (!Array.isArray(data.invalid)) return { kind: "unreadable" };
-    invalid = data.invalid.flatMap((e): Invalid[] =>
-      isObj(e) && typeof e.source === "string" && typeof e.reason === "string"
-        ? [{ source: e.source, reason: e.reason }]
-        : [],
-    );
-  }
+  const invalid = readInvalidList(data.invalid);
+  if (invalid === null) return { kind: "unreadable" };
   if (!data.composed) return { kind: "not-composed", invalid };
   const rows: AskableRow[] = [];
   let unreadableRows = 0;

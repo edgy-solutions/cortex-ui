@@ -5,6 +5,8 @@ import { signInAttr } from "@/auth/authGate";
  * The list is for the cell an ask would run under: the SAME resolver as the question send (resolveSendCell), both
  * persona and domains or neither, so a persona switch re-fetches. Ask SENDS the pick (the entry name as the
  * label, `askable_pick` beside it) through the normal question send, under that same cell.
+ * The same panel draws the served example questions (`GET /example_questions`, #754) under their own heading,
+ * above the measures and fetched under the same cell: ExampleQuestions.tsx.
  */
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
@@ -14,6 +16,7 @@ import { askablePick, groupRows, invalidText, isReadFailure, matchesSearch, type
 import { deepLinkPath } from "@/lib/deepLink";
 import { resolveSendCell, type SendCell } from "@/lib/sendReadiness";
 import { usePersonaStore } from "@/store/usePersonaStore";
+import { ExampleQuestionsSection, type SendText } from "@/components/NeuralStream/ExampleQuestions";
 
 /** The Ask action: the same sender the composer uses. Returns what sendMessage returns. */
 export type SendAsk = (
@@ -21,7 +24,7 @@ export type SendAsk = (
   pick: { verb: string; bindings: Record<string, string> },
 ) => boolean | { notSent: string };
 
-export function AskableTrigger({ sendAsk }: { sendAsk: SendAsk }) {
+export function AskableTrigger({ sendAsk, sendText }: { sendAsk: SendAsk; sendText: SendText }) {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLSpanElement>(null);
 
@@ -52,12 +55,12 @@ export function AskableTrigger({ sendAsk }: { sendAsk: SendAsk }) {
       >
         <ListChecks className="w-4 h-4" />
       </button>
-      {open && <AskablePanel onClose={() => setOpen(false)} sendAsk={sendAsk} />}
+      {open && <AskablePanel onClose={() => setOpen(false)} sendAsk={sendAsk} sendText={sendText} />}
     </span>
   );
 }
 
-function AskablePanel({ onClose, sendAsk }: { onClose: () => void; sendAsk: SendAsk }) {
+function AskablePanel({ onClose, sendAsk, sendText }: { onClose: () => void; sendAsk: SendAsk; sendText: SendText }) {
   // The key is the caller's membership AND the cell: two callers must never share an entry, and a persona
   // switch is a different list. The cell is resolved by the ask's own resolver; the selectors return
   // primitives (a JSON string, a message), so the store snapshot stays stable.
@@ -89,7 +92,15 @@ function AskablePanel({ onClose, sendAsk }: { onClose: () => void; sendAsk: Send
       {blocked !== null ? (
         <div data-askable-state="not-ready" className="text-slate-400 text-xs">{blocked}</div>
       ) : (
-        <PanelBody q={q} onClose={onClose} sendAsk={sendAsk} />
+        <>
+          {/* Two served lists, each under its own heading (architect 2026-12-08): typed examples that go
+              through routing, then the measures that are picked and asked without it. */}
+          <ExampleQuestionsSection ownerSub={ownerSub} cell={cell} onClose={onClose} sendText={sendText} />
+          <section data-measures-section>
+            <h3 className="text-[10px] uppercase tracking-wider text-slate-500 mb-1">Measures you can ask</h3>
+            <PanelBody q={q} onClose={onClose} sendAsk={sendAsk} />
+          </section>
+        </>
       )}
     </div>
   );

@@ -265,7 +265,8 @@ export function InputBar() {
                 two-column palette opening upward. Replaces the former
                 static Zap glyph + the exposed dropdown row. */}
               <PersonaPicker />
-              <AskableTrigger sendAsk={sendAsk} />
+              {/* An example question is typed text: the plain send, no slots, no pick, so it is routed. */}
+              <AskableTrigger sendAsk={sendAsk} sendText={(text) => sendMessage(text)} />
               {ingestEnabled && (
                 <span className="relative inline-flex">
                   <button

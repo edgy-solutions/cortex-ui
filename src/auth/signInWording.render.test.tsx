@@ -20,6 +20,7 @@ const { c, t } = vi.hoisted(() => ({
     fetchBffVersion: vi.fn(),
     fetchIllustrationContent: vi.fn(),
     fetchAskableMeasures: vi.fn(),
+    fetchExampleQuestions: vi.fn(),
   },
   t: { fetchIngestSource: vi.fn(), uploadIngest: vi.fn(), fetchIngestStatus: vi.fn(), retryIngest: vi.fn(), fetchReviewShapes: vi.fn() },
 }));
@@ -191,12 +192,37 @@ describe("AskableMeasures panel", () => {
     usePersonaStore.setState({ entitlements: { user_id: "u", source: "topaz", default: null, cells: [] }, entitlementsError: null, entitlementsLoading: false } as never);
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-        <AskableTrigger sendAsk={(() => true) as never} />
+        <AskableTrigger sendAsk={(() => true) as never} sendText={(() => true) as never} />
       </QueryClientProvider>,
     );
     fireEvent.click(document.querySelector("[data-askable-trigger]")!);
     await waitFor(() => expect(document.querySelector('[data-askable-state="refused"]')).not.toBeNull());
     return document.querySelector('[data-askable-state="refused"]')!;
+  };
+  it("the sign-in refusal carries data-signin and the sentence", async () => {
+    const el = await show(SENTENCE, 401);
+    expect(el.textContent).toBe(SENTENCE);
+    expect(el.hasAttribute("data-signin")).toBe(true);
+  });
+  it("a served 403 refusal carries no marker", async () => {
+    const el = await show("You do not hold that persona.", 403);
+    expect(el.hasAttribute("data-signin")).toBe(false);
+  });
+});
+
+describe("Example questions section (same panel, its own refusal site)", () => {
+  const show = async (reason: string, status: number) => {
+    c.fetchAskableMeasures.mockReturnValue(new Promise(() => {}));
+    c.fetchExampleQuestions.mockResolvedValue({ kind: "refused", refusal: { status, code: null, reason } });
+    usePersonaStore.setState({ entitlements: { user_id: "u", source: "topaz", default: null, cells: [] }, entitlementsError: null, entitlementsLoading: false } as never);
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <AskableTrigger sendAsk={(() => true) as never} sendText={(() => true) as never} />
+      </QueryClientProvider>,
+    );
+    fireEvent.click(document.querySelector("[data-askable-trigger]")!);
+    await waitFor(() => expect(document.querySelector('[data-examples-state="refused"]')).not.toBeNull());
+    return document.querySelector('[data-examples-state="refused"]')!;
   };
   it("the sign-in refusal carries data-signin and the sentence", async () => {
     const el = await show(SENTENCE, 401);

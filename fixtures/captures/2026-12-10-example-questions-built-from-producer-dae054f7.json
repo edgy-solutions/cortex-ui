@@ -1,0 +1,55 @@
+{
+  "origin": "BUILT, NOT CAPTURED: GET /example_questions is on invincible-agent master (#754, c37bcab3) but not deployed, so no served body exists. Built from the producer at dae054f7: the rows are agent_fleet/finance_agent/examples.yaml as example_questions.load() serves them ({question, verb, engine, cells}), wrapped in ExampleQuestionsResponse (gateway.py). The cell is the one tests/test_example_questions.py::test_the_finance_holder_gets_the_five uses; cell_source \"default\" is one of the four _resolve_ask_cell names. Replace with a capture once the route is served.",
+  "producer_sha": "dae054f7",
+  "body": {
+    "composed": true,
+    "examples": [
+      {
+        "question": "Rank the accounts behind our cost variance, largest first.",
+        "verb": "mesh:finVarianceDrivers",
+        "engine": "finance_agent",
+        "cells": [
+          "PROGRAM_FINANCE"
+        ]
+      },
+      {
+        "question": "What is behind our cost overrun, and where in the work did it come from?",
+        "verb": "mesh:finVarianceAnalysis",
+        "engine": "finance_agent",
+        "cells": [
+          "PROGRAM_FINANCE"
+        ]
+      },
+      {
+        "question": "At the pace we are spending, how many periods until the budget is gone?",
+        "verb": "mesh:finBurnRate",
+        "engine": "finance_agent",
+        "cells": [
+          "PROGRAM_FINANCE"
+        ]
+      },
+      {
+        "question": "How much of the money we were given is still not committed to a contract?",
+        "verb": "mesh:finFundingStatus",
+        "engine": "finance_agent",
+        "cells": [
+          "PROGRAM_FINANCE"
+        ]
+      },
+      {
+        "question": "Are we getting more work done per dollar than we were a quarter ago?",
+        "verb": "mesh:finPerformanceIndices",
+        "engine": "finance_agent",
+        "cells": [
+          "PROGRAM_FINANCE"
+        ]
+      }
+    ],
+    "invalid": [],
+    "persona": "ANALYST",
+    "domains": [
+      "PROGRAM_FINANCE"
+    ],
+    "cell_source": "default"
+  }
+}

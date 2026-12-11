@@ -3,7 +3,8 @@ import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/re
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { AskableRead, AskableRow } from "@/lib/askableMeasures";
 
-vi.mock("@/api/client", () => ({ fetchAskableMeasures: vi.fn() }));
+// The examples section beside the list has its own seal (ExampleQuestions.test.tsx); here it never settles.
+vi.mock("@/api/client", () => ({ fetchAskableMeasures: vi.fn(), fetchExampleQuestions: vi.fn(() => new Promise(() => {})) }));
 
 import { fetchAskableMeasures } from "@/api/client";
 import { AskableTrigger } from "./AskableMeasures";
@@ -22,7 +23,7 @@ let sendAsk: ReturnType<typeof vi.fn>;
 const mount = () =>
   render(
     <QueryClientProvider client={qc}>
-      <AskableTrigger sendAsk={sendAsk as never} />
+      <AskableTrigger sendAsk={sendAsk as never} sendText={(() => true) as never} />
     </QueryClientProvider>,
   );
 const open = () => fireEvent.click(document.querySelector("[data-askable-trigger]")!);
@@ -270,7 +271,7 @@ describe("inside the ask bar's form", () => {
     render(
       <QueryClientProvider client={qc}>
         <form onSubmit={onSubmit}>
-          <AskableTrigger sendAsk={sendAsk as never} />
+          <AskableTrigger sendAsk={sendAsk as never} sendText={(() => true) as never} />
         </form>
       </QueryClientProvider>,
     );
