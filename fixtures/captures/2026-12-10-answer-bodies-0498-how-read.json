@@ -1,0 +1,217 @@
+{
+  "origin": {
+    "by": "cortex, reduced from perf's 0.4.98 captures (Chris 2026-12-04: a committed fixture is a copy reduced to the fields its test reads)",
+    "source": "perf's worktree sessions/baseline-2026-11-17/e2e/run-0498-28/captures/ (session files, never committed), with perf's report sessions/2026-12-10-report-to-chris-cc-architect-lane-01-from-perf-0498-the-28-picks-and-six-asks.md",
+    "producer": "invincible-agent 0.4.98 (helm revision 250), sample dataset, read as a sample person",
+    "reads": "summary = one item of GET /answers?size=10&sort=newest; body = GET /answers/{id}/body",
+    "kept": "summary: id, ts, status. body: id, resolved_intent (whole, as served), routing: about, action, handled_by, route_status, reason_code, fallback, fallback_reason, acting.",
+    "masked": "routing.handled_by.endpoint_url, when non-empty, is replaced by '<masked: in-cluster service url>' (perf masked it on 0.4.96; on 0.4.98 it arrived unmasked). The fallback's served null is kept as served.",
+    "dropped": "rendered_output (set to null; readAnswerBody accepts null and the panel does not read it), outcome and rerun_of (both null as served), routing.candidates/excluded/flags, the summary's title/summary/type/subject/archived, the question, the person and cell, the image block"
+  },
+  "cases": {
+    "spoken": {
+      "source_file": "run-0498-28/captures/spoken.json",
+      "image_digest": "sha256:6d4a2773eb0fc34c59932920decd552234bfe1ef1b0eb75c6372123190ddf8fe",
+      "read_at": "2026-12-10T04:23:15Z",
+      "summary": {
+        "id": "urn:li:answerArtifact:perf-e2e-durable-07-a122a409-ead89d20",
+        "ts": 1796876593122,
+        "status": "complete"
+      },
+      "body": {
+        "id": "urn:li:answerArtifact:perf-e2e-durable-07-a122a409-ead89d20",
+        "rendered_output": null,
+        "routing": {
+          "about": {
+            "label": "Program",
+            "uri": "http://invincible-agent/fin#Program",
+            "confidence": 0.98,
+            "instance_resolved": true,
+            "instance_identifier": "NP-MERIDIAN",
+            "instance_label": "Notional Program Meridian",
+            "extracted_identifier": "NP-MERIDIAN",
+            "instance_match": "exact",
+            "instance_detail": null
+          },
+          "action": {
+            "label": "fin Variance Drivers",
+            "iri": "mesh:finVarianceDrivers",
+            "confidence": 0.96,
+            "classify_called": true,
+            "candidate_count": 29,
+            "owner_persona": "PROGRAM_FINANCE_ANALYST"
+          },
+          "handled_by": {
+            "engine_name": "iagent-engine-fin",
+            "provider": "iagent-engine-fin",
+            "endpoint_url": "<masked: in-cluster service url>"
+          },
+          "route_status": "matched",
+          "reason_code": "classified_match",
+          "fallback": false,
+          "acting": {
+            "persona": "PROGRAM_FINANCE_ANALYST",
+            "domains": [
+              "PROGRAM_FINANCE"
+            ]
+          }
+        },
+        "resolved_intent": {
+          "verb_iri": "mesh:finVarianceDrivers",
+          "disposition": "route",
+          "accepted_slots": {
+            "level": "control_account",
+            "program_id": "NP-MERIDIAN"
+          },
+          "bound_slot_sources": {
+            "level": {
+              "value": "control_account",
+              "source": "filled"
+            },
+            "program_id": {
+              "value": "NP-MERIDIAN",
+              "source": "filled"
+            }
+          },
+          "refused_slots": [],
+          "slot_resolution": {
+            "program_id": {
+              "outcome": "exact",
+              "spoken": "NP-MERIDIAN",
+              "instance_id": "NP-MERIDIAN",
+              "instance_label": "Notional Program Meridian",
+              "referent_disambiguated": false,
+              "candidates": [
+                {
+                  "instance_id": "NP-MERIDIAN",
+                  "class_uri": "http://invincible-agent/fin#Program",
+                  "label": "Notional Program Meridian",
+                  "score": 1,
+                  "class_chain": [
+                    "http://invincible-agent/fin#Program"
+                  ]
+                }
+              ]
+            }
+          },
+          "settings": {
+            "level": {
+              "value": "control_account",
+              "source": "filled",
+              "kind": "one",
+              "label": "Level",
+              "value_label": "Control account"
+            },
+            "program_id": {
+              "value": "NP-MERIDIAN",
+              "source": "filled",
+              "kind": "one",
+              "label": "Program",
+              "value_label": "Notional Program Meridian",
+              "referent": "http://invincible-agent/fin#Program"
+            },
+            "variance_kind": {
+              "value": "cost",
+              "source": "default",
+              "kind": "one",
+              "label": "Variance",
+              "value_label": "Cost"
+            },
+            "top_n": {
+              "value": 10,
+              "source": "default",
+              "kind": "one",
+              "label": "Number of drivers"
+            }
+          },
+          "owner_persona": "PROGRAM_FINANCE_ANALYST",
+          "subject_uri": "http://invincible-agent/fin#Program",
+          "subject_instance_id": "NP-MERIDIAN",
+          "subject_instance_label": "Notional Program Meridian",
+          "fill_slots": "",
+          "no_verb_reason": "",
+          "fallback_detail": "",
+          "rejected_verb_iri": ""
+        }
+      }
+    },
+    "fallback": {
+      "source_file": "run-0498-28/captures/fallback.json",
+      "image_digest": "sha256:6d4a2773eb0fc34c59932920decd552234bfe1ef1b0eb75c6372123190ddf8fe",
+      "read_at": "2026-12-10T04:17:14Z",
+      "summary": {
+        "id": "urn:li:answerArtifact:perf-e2e-durable-00-f8302bde-527accd1",
+        "ts": 1796876231722,
+        "status": "failed"
+      },
+      "body": {
+        "id": "urn:li:answerArtifact:perf-e2e-durable-00-f8302bde-527accd1",
+        "rendered_output": null,
+        "routing": {
+          "about": {
+            "label": "Not grounded",
+            "uri": "UNKNOWN",
+            "confidence": 0,
+            "instance_resolved": false,
+            "instance_identifier": "",
+            "instance_label": "",
+            "extracted_identifier": null,
+            "instance_match": null,
+            "instance_detail": null
+          },
+          "action": {
+            "label": "General search",
+            "iri": "UNKNOWN",
+            "confidence": 0,
+            "classify_called": false,
+            "candidate_count": 0,
+            "owner_persona": null
+          },
+          "handled_by": {
+            "engine_name": "Engine A (generalist fallback)",
+            "provider": "engine_a_fallback",
+            "endpoint_url": null
+          },
+          "route_status": "no_match",
+          "reason_code": "no_compatible_verbs",
+          "fallback": true,
+          "fallback_reason": "no_compatible_verbs",
+          "acting": {
+            "persona": "DATA_ENGINEER",
+            "domains": [
+              "AVIATION",
+              "DOCS",
+              "MESH",
+              "DATA_ENGINEERING",
+              "DEFENSE"
+            ]
+          }
+        },
+        "resolved_intent": {
+          "verb_iri": "",
+          "disposition": "fallback",
+          "accepted_slots": {},
+          "bound_slot_sources": {},
+          "refused_slots": [],
+          "slot_resolution": {},
+          "settings": {},
+          "owner_persona": "",
+          "subject_uri": "UNKNOWN",
+          "subject_instance_id": "",
+          "subject_instance_label": "",
+          "fill_slots": "",
+          "no_verb_reason": "no_predicate_matched",
+          "fallback_detail": "no_compatible_verbs",
+          "rejected_verb_iri": "",
+          "failure_cause": {
+            "exception": "answer_run_failed",
+            "message": "Pipeline failed.",
+            "where": "answer_stream_failed",
+            "step": "execute_subtask[task_0]",
+            "trace_id": "a2dd7a463f2042bf81d1b4c0d0f7380c"
+          }
+        }
+      }
+    }
+  }
+}

@@ -3,8 +3,9 @@
  *
  * The 0.4.96 stored answers (perf's captures, reduced) seal part one: the sources, the string
  * slot_resolution and the fallback. `built_refused` is HAND-BUILT by perf and labelled so. Part
- * two (`settings`) stays COMPOSED until the capture after 0.4.97. A composed fixture carries my
- * idea of the shape, so each composed arm was mutated to prove it can fail (see the step report).
+ * two (`settings`) was COMPOSED from #669's test text until the 0.4.98 stored answers, the first
+ * served `settings` block; those now seal it as served. A composed fixture carries my idea of
+ * the shape, so each composed arm was mutated to prove it can fail (see the step report).
  */
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { render, cleanup, fireEvent } from "@testing-library/react";
@@ -15,6 +16,7 @@ import { InterpretationStrip } from "@/components/AgenticCanvas/InterpretationSt
 import { useCanvasStore } from "@/store/useCanvasStore";
 import { useInterviewStore } from "@/store/useInterviewStore";
 import { readAnswersPage, readAnswerBody, summaryToArtifact } from "@/lib/answersWire";
+import { SLOT_SOURCE_WORDS } from "@/lib/slotSourceWords";
 import type { Artifact, RouteDecision } from "@/api/types";
 
 const baseRouting = (over: Partial<RouteDecision> = {}): RouteDecision =>
@@ -408,6 +410,71 @@ describe("How this was read: stored answers on 0.4.96 (perf's captures, reduced)
     expect(r.textContent).toContain(ref.spoken);
     expect(r.textContent).not.toContain("you picked it");
     expect(slots(c)).toEqual(["program_id"]);
+  });
+});
+
+// ---- the 0.4.98 stored answers: the first served `settings` block (perf's captures, reduced) ----
+type Setting = { value: unknown; source: string; kind?: string; label?: string; value_label?: string };
+const caps98 = JSON.parse(
+  fs.readFileSync(
+    path.resolve(__dirname, "../../../fixtures/captures/2026-12-10-answer-bodies-0498-how-read.json"),
+    "utf8",
+  ),
+).cases as Record<"spoken" | "fallback", Cap>;
+
+describe("How this was read: stored answers on 0.4.98 (perf's captures, reduced)", () => {
+  it("spoken: one row per served setting, each with its label, value, and source in the reader's words", () => {
+    const ri = caps98.spoken.body.resolved_intent;
+    const settings = ri.settings as Record<string, Setting>;
+    const names = Object.keys(settings).sort();
+    // The breaking inputs this capture carries, so the arms below are not decoration.
+    const sources = Object.values(settings).map((s) => s.source);
+    expect(sources, "precondition: a default and a question-filled setting").toEqual(
+      expect.arrayContaining(["default", "filled"]),
+    );
+    expect(
+      Object.values(settings).some((s) => s.value_label === undefined && typeof s.value === "number"),
+      "precondition: a numeric setting with no value_label",
+    ).toBe(true);
+    expect(
+      Object.keys(ri.accepted_slots).every((k) => k in settings),
+      "precondition: every accepted slot is also a setting",
+    ).toBe(true);
+
+    const a = openStored(caps98.spoken);
+    const { container: c } = render(<HowThisWasRead />);
+    expect(sorted(slots(c))).toEqual(names);
+    for (const n of names) {
+      const s = settings[n];
+      const r = row(c, n);
+      expect(r.hasAttribute("data-slot-refused"), `${n} is used`).toBe(false);
+      expect(r.querySelector("span")!.textContent, `${n} carries its served label`).toBe(s.label);
+      expect(r.getAttribute("data-slot-source"), `${n} source attribute`).toBe(s.source);
+      expect(r.querySelector("[data-slot-source-text]")!.textContent, `${n} source words`).toBe(
+        SLOT_SOURCE_WORDS[s.source],
+      );
+      expect(r.textContent, `${n} value`).toContain(s.value_label ?? String(s.value));
+    }
+    const res = ri.slot_resolution.program_id;
+    expect(row(c, "program_id").textContent).toContain(`"${res.spoken}" → ${settings.program_id.value_label}`);
+    expect(c.textContent).toContain(caps98.spoken.body.routing.about.label);
+    expect(c.textContent).toContain(caps98.spoken.body.routing.action.label);
+    expect(c.textContent).not.toContain("none fitted");
+    expect(c.textContent).not.toContain("source not recorded");
+    const strip = render(<InterpretationStrip artifact={a} />);
+    expect(sorted(slots(strip.container))).toEqual(names);
+  });
+
+  it("fallback: none fitted, the reason verbatim, and settings {} reads as none", () => {
+    const ri = caps98.fallback.body.resolved_intent;
+    expect(ri.no_verb_reason, "precondition: a reason is served").toBeTruthy();
+    expect(ri.settings, "precondition: settings served as an EMPTY object, not absent").toEqual({});
+    openStored(caps98.fallback);
+    const { container: c } = render(<HowThisWasRead />);
+    expect(c.textContent).toContain("none fitted");
+    expect(c.textContent).toContain(ri.no_verb_reason);
+    expect(c.textContent).toContain("No settings recorded for this answer.");
+    expect(c.querySelectorAll("[data-slot]").length).toBe(0);
   });
 });
 
