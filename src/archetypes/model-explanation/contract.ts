@@ -70,6 +70,11 @@ export interface ModelExplanation {
 
 export const MODEL_EXPLANATION_CONTRACT = {
   archetype: "MODEL_EXPLANATION",
+  // CORTEX-PROPOSED AND UNSERVED — a marker the PRODUCER reads (Lane 1, 2026-12-11). invincible-agent's
+  // `test_every_archetype_cortex_can_draw_has_SOME_projector_path` exempts any contract file matching
+  // `^\s*proposed:\s*true\b` (multiline), and a ratchet there reddens once a marked archetype gains a backend
+  // projector path; at that point this line comes off. `proposedMarker.test.ts` pins which files match.
+  proposed: true,
   component: "ModelExplanation",
   // No row space, grid-cell constraint or chart x-axis argument applies — a read-only viewer
   // card, same non-applicability as ILLUSTRATION's own comment. "full-width" because the
