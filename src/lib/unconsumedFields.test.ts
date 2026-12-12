@@ -9,6 +9,8 @@
  * visible on the card the day it is emitted.
  */
 import { describe, it, expect } from "vitest";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { unconsumedFields } from "./unconsumedFields";
 
 describe("keys no archetype read are reported by name", () => {
@@ -103,4 +105,44 @@ describe("keys no archetype read are reported by name", () => {
     if (r.status !== "unread") throw new Error("expected unread");
     expect(r.keys).toEqual(["alpha", "mid", "zeta"]);
   });
+});
+
+/**
+ * ⛔ THE HUD REPORT AND THE RAW SECTION ANSWER FROM ONE DECLARED SET (2026-12-11).
+ *
+ * Until today this report compared against the CONTRACT's `fields` only. On a finance comparison
+ * it therefore listed `data_provenance` (a package read, drawn by ServedProvenance) and
+ * `source_persona` (the interpreter's persona label) as "payload keys nothing read" — and that
+ * list went to the architect as six fields "no card declares", two of them drawn.
+ *
+ * The component is the producer's own capture, not a composed one. `data_provenance` is added
+ * because the capture predates it (roll 7); `""` is the value the producer serves for an unset
+ * string, and the key is declared either way.
+ */
+describe("the report lists only what the card's raw section draws raw", () => {
+  const capture = JSON.parse(
+    readFileSync(
+      path.join(__dirname, "../../fixtures/captures/2026-09-29-payload-finance-eac-roll-7-no-longer-refuses.json"),
+      "utf8",
+    ),
+  ) as { raw_events: Array<{ data?: { components?: Array<Record<string, unknown>> } }> };
+  const comparison = capture.raw_events
+    .flatMap((e) => e.data?.components ?? [])
+    .find((c) => c.archetype === "COMPETING_MEASURES");
+
+  it("the capture still carries the comparison and the persona (else every arm below is vacuous)", () => {
+    expect(comparison, "no COMPETING_MEASURES component in the roll-7 capture").toBeDefined();
+    expect(typeof comparison?.source_persona).toBe("string");
+  });
+
+  for (const provenance of ["Notional figures — Program Lindqvist is invented.", ""]) {
+    it(`names exactly the four undrawn keys, with data_provenance ${JSON.stringify(provenance)}`, () => {
+      const r = unconsumedFields({ ...comparison, data_provenance: provenance });
+      if (r.status !== "unread") throw new Error(`expected unread, got ${r.status}`);
+      // Literal, not computed from rawFieldsOf: an expectation derived by the helper under test
+      // cannot indict it. Equality, not containment: "something went missing" and "something
+      // extra crept in" are both findings.
+      expect(r.keys).toEqual(["highest_eac", "lowest_eac", "subject_concept", "verdict"]);
+    });
+  }
 });

@@ -184,7 +184,7 @@ function isRecord(v: unknown): v is Record<string, unknown> {
  *
  * The archetype is structural — three inflation indices and three sizing techniques want this
  * card, and none of them have an "eac". The producer's first consumer is finance and sends
- * `eac`, `vac`, `etc`, `lowest_eac`, `highest_eac`.
+ * `eac`, `vac`, `etc` on its rows.
  *
  * BOTH ARE READ, structural preferred, and the domain name is NOT silently accepted — the same
  * ruling as `canvas_type`: a quietly-honoured alias is indistinguishable from a name that is
@@ -195,11 +195,15 @@ function isRecord(v: unknown): v is Record<string, unknown> {
  * `cpi`, `spi` verbatim because they are IPMDAR terms — a published standard an analyst
  * types and a program system exports. `lowest_eac` is a derived summary name, not a standard,
  * and a second consumer would need `lowest_spi` for the identical structural fact.
+ *
+ * THE RANGE ALIASES ARE GONE (architect via Chris, 2026-12-11: "cortex drops its fallback to the two
+ * EAC fields"). `lowest_value` / `highest_value` are read, and nothing else. finance removes
+ * `lowest_eac` / `highest_eac` from the envelope. A payload that carries only those now draws "no
+ * range", which is the visible failure this table exists to make loud. Only the row alias remains.
+ * The producer already sends `value` beside `eac` on every row; the ruling did not name it.
  */
 const DOMAIN_ALIASES: Record<string, string> = {
   value: "eac",
-  lowest_value: "lowest_eac",
-  highest_value: "highest_eac",
 };
 
 const notedAliases = new Set<string>();

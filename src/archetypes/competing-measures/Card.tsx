@@ -19,13 +19,9 @@ import {
 export interface CompetingMeasuresProps {
   /** The methods, as `rows` — the key every planning archetype and the projector use. */
   rows: unknown;
-  /**
-   * THE FIRST CONSUMER'S NAMES FOR THE RANGE, accepted through the same alias rule as the rows.
-   * Declared here rather than swallowed, so a reader of this interface can see that the
-   * producer sends `lowest_eac` while the archetype's name is `lowest_value`.
-   */
-  lowest_eac?: number | null;
-  highest_eac?: number | null;
+  // The range is `lowest_value` / `highest_value` only. finance's `lowest_eac` / `highest_eac` were read here
+  // as an alias until the architect ruled them removed at the producer (2026-12-11); see the contract's
+  // `DOMAIN_ALIASES`.
   /** Producer-computed. Never derived here — see the contract's `spreadIsUpstream`. */
   spread?: number | null;
   spread_percent_of_bac?: number | null;
@@ -71,9 +67,8 @@ export function CompetingMeasures(props: CompetingMeasuresProps) {
 
   const rows = result.rows;
   const answered = rows.filter((r) => num(r.value) !== null);
-  // Through the alias rule, so a bound card shows its range whichever name the producer uses.
-  // Without this the binding would land, the card would draw, and the high–low line would be
-  // silently blank — which reads as a card with nothing to say rather than a name mismatch.
+  // The structural names only (the EAC aliases were ruled out 2026-12-11). A payload without them draws
+  // "no range" (`data-range-absent`), never a silently blank line.
   const lo = num(readField(envelope, "lowest_value"));
   const hi = num(readField(envelope, "highest_value"));
   const spreadValue = num(spread);

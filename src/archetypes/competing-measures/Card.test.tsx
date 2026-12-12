@@ -309,7 +309,8 @@ describe("it refuses rather than drawing a comparison of nothing", () => {
  *
  * The archetype is structural — three inflation indices and three sizing techniques want this
  * card, and none of them have an "eac". The first consumer is finance and sends `eac`, `vac`,
- * `etc`, `lowest_eac`, `highest_eac`.
+ * `etc` on its rows. Its envelope's `lowest_eac` / `highest_eac` were read here too until the
+ * architect ruled them removed (2026-12-11); the last describe below seals that they no longer are.
  *
  * BUILT AGAINST THE STRUCTURAL NAMES AND BOUND AGAINST THE DOMAIN ONES is exactly how a card
  * lands, draws, and shows nothing: the binding succeeds, the rows arrive, every figure reads as
@@ -322,7 +323,7 @@ describe("it refuses rather than drawing a comparison of nothing", () => {
  * should be sending.
  */
 describe("the first consumer's field names are read, and named", () => {
-  /** Exactly what `fin_eac_comparison` emits after the envelope move (854e76d). */
+  /** What `fin_eac_comparison` emits after the envelope move (854e76d), less the two EAC names ruled out 2026-12-11. */
   const PRODUCER_ROWS = () => [
     { method_label: "CPI", formula: "EAC = BAC / CPI", eac: 14152380.95, vac: -2152380.95, etc: 6722380.95, unavailable_reason: null },
     { method_label: "CPI_SPI", formula: "EAC = ACWP + (BAC - BCWP) / (CPI x SPI)", eac: 14792607.71, vac: -2792607.71, etc: 7362607.71, unavailable_reason: null },
@@ -331,8 +332,8 @@ describe("the first consumer's field names are read, and named", () => {
   const PRODUCER_ENVELOPE = {
     spread: 1662607.71,
     spread_percent_of_bac: 0.1386,
-    lowest_eac: 13130000.0,
-    highest_eac: 14792607.71,
+    lowest_value: 13130000.0,
+    highest_value: 14792607.71,
     methods_compared: 3,
     methods_answered: 3,
     all_methods_answered: true,
@@ -355,7 +356,7 @@ describe("the first consumer's field names are read, and named", () => {
     expect(document.querySelectorAll("[data-unavailable]")).toHaveLength(0);
   });
 
-  it("reads the RANGE from the producer's names too", () => {
+  it("reads the RANGE from the structural names", () => {
     // The half that fails quietly rather than loudly: a missing range blanks one line and the
     // card still looks fine, so nothing reports it.
     //
@@ -400,15 +401,15 @@ describe("the first consumer's field names are read, and named", () => {
       seen.push(a.join(" "));
     });
     try {
-      fresh.readField({ highest_eac: 5 }, "highest_value");
+      expect(fresh.readField({ eac: 5 }, "value")).toBe(5);
       // And only once, however many times it is asked.
-      fresh.readField({ highest_eac: 5 }, "highest_value");
+      fresh.readField({ eac: 5 }, "value");
     } finally {
       spy.mockRestore();
     }
     expect(seen).toHaveLength(1);
-    expect(seen[0]).toContain("highest_eac");
-    expect(seen[0]).toContain("highest_value");
+    expect(seen[0]).toContain("`eac`");
+    expect(seen[0]).toContain("`value`");
   });
 
   it("says NOTHING when the structural name is used, and returns IT", async () => {
@@ -421,7 +422,7 @@ describe("the first consumer's field names are read, and named", () => {
     try {
       // Both present: the structural name wins AND nothing is reported, because no alias was
       // read. Asserting the return value too, so this cannot pass by reading neither.
-      expect(fresh.readField({ lowest_value: 5, lowest_eac: 9 }, "lowest_value")).toBe(5);
+      expect(fresh.readField({ value: 5, eac: 9 }, "value")).toBe(5);
     } finally {
       spy.mockRestore();
     }
@@ -855,5 +856,42 @@ describe("⛔ the completeness pair as a truncation detector", () => {
     render(<CompetingMeasures rows={SEED()} methods_compared={4} />);
     expect(document.querySelector("[data-completeness-unstated]")).not.toBeNull();
     expect(document.querySelector("[data-incomplete]")).toBeNull();
+  });
+});
+
+/**
+ * THE ENVELOPE'S EAC NAMES ARE NO LONGER READ (architect via Chris, 2026-12-11: "cortex drops its fallback to
+ * the two EAC fields"). A payload that carries the range only as `lowest_eac` / `highest_eac` draws "no
+ * range", loudly, and the reader says nothing about them. The control is the same figures under the
+ * structural names, which draw.
+ */
+describe("the retired EAC range names", () => {
+  const { lowest_value: lo, highest_value: hi, ...rest } = ENVELOPE;
+
+  it("a range sent only as lowest_eac / highest_eac is not drawn, and the card says so", () => {
+    render(<CompetingMeasures rows={SEED()} {...rest} {...{ lowest_eac: lo, highest_eac: hi }} />);
+    expect(document.querySelector("[data-range-absent]"), "the retired names were read").not.toBeNull();
+  });
+
+  it("the control: the same figures under the structural names draw the range", () => {
+    render(<CompetingMeasures rows={SEED()} {...rest} {...{ lowest_value: lo, highest_value: hi }} />);
+    expect(document.querySelector("[data-range-absent]")).toBeNull();
+    expect(document.querySelector("[data-range]")!.textContent).toMatch(/–/);
+  });
+
+  it("the reader neither returns them nor warns about them", async () => {
+    vi.resetModules();
+    const fresh = await import("./contract");
+    const seen: string[] = [];
+    const spy = vi.spyOn(console, "warn").mockImplementation((...a: unknown[]) => {
+      seen.push(a.join(" "));
+    });
+    try {
+      expect(fresh.readField({ lowest_eac: 3 }, "lowest_value")).toBeUndefined();
+      expect(fresh.readField({ highest_eac: 5 }, "highest_value")).toBeUndefined();
+    } finally {
+      spy.mockRestore();
+    }
+    expect(seen).toEqual([]);
   });
 });

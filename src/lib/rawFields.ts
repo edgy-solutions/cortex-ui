@@ -19,7 +19,7 @@
  */
 import { archetypePackage } from "@/archetypes/registry";
 import { drillKeysDrawn } from "@/lib/drillRows";
-import { CONTRACTS, STRUCTURAL } from "@/lib/unconsumedFields";
+import { CONTRACTS, STRUCTURAL } from "@/lib/archetypeContracts";
 
 export type RawFieldsResult =
   | { status: "no_declaration" }
@@ -27,8 +27,10 @@ export type RawFieldsResult =
 
 /**
  * Keys SemanticInterpreter itself reads off the component and uses, outside any archetype's
- * declared set — so they are drawn (or used), not raw. NOT added to STRUCTURAL, which would also
- * silence the HUD report. Keyed by archetype; "*" means every component.
+ * declared set — so they are drawn (or used), not raw. NOT added to STRUCTURAL: an interpreter
+ * read is excused only on the archetypes named here. The HUD report (`unconsumedFields`)
+ * measures through this module, so it excuses the same keys (2026-12-11). Keyed by archetype;
+ * "*" means every component.
  *
  * CHECKABLE: `rawFields.test.ts` asserts each name appears as `comp.<name>` in
  * SemanticInterpreter.tsx's SOURCE TEXT — file-wide for "*", and inside that archetype's own
