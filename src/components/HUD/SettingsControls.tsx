@@ -5,6 +5,7 @@ import type { CanvasCardView } from "@/lib/canvasSettings";
 import { requestRerun } from "@/lib/useRerun";
 import { IDLE_RERUN, useCanvasStore } from "@/store/useCanvasStore";
 import type { InterpretationRow } from "@/components/AgenticCanvas/InterpretationStrip";
+import { BreakAtUrlSeparators } from "./BreakAtUrlSeparators";
 
 /**
  * The live settings of ONE answer (`answerControls` flag): a control per param the server offered
@@ -85,7 +86,7 @@ export function CanvasHeldRow({ slot, held }: { slot: string; held: CanvasCardVi
   return (
     <div data-slot={slot} data-from-canvas="" data-from-canvas-as={held.as} className={ROW_CLASS}>
       <span className="text-slate-500">{held.label}</span>
-      <span className="text-slate-300 break-all">{held.valueLabel}</span>
+      <span className="text-slate-300 break-normal"><BreakAtUrlSeparators text={held.valueLabel} /></span>
       <button
         type="button"
         data-from-canvas-mark
@@ -151,7 +152,7 @@ export function SettingsControls({
     return (
       <div key={p.name} data-slot={p.name} data-slot-source={p.source || "absent"} className={ROW_CLASS}>
         <span className="text-slate-500">{p.label || p.name}</span>
-        <span className="text-slate-300 break-all">{asText(p)}</span>
+        <span className="text-slate-300 break-normal"><BreakAtUrlSeparators text={asText(p)} /></span>
       </div>
     );
   };
@@ -186,7 +187,7 @@ export function SettingsControls({
           </select>
         ) : (
           <>
-            <span className="text-slate-300 break-all">{asText(p)}</span>
+            <span className="text-slate-300 break-normal"><BreakAtUrlSeparators text={asText(p)} /></span>
             <SearchControl
               cardId={cardId}
               param={p}

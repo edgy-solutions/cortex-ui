@@ -30,6 +30,7 @@ import { useAuth } from "react-oidc-context";
 import { X, Image as ImageIcon, AlertTriangle, Sparkles } from "lucide-react";
 import { FederatedImage } from "@/components/mesh/FederatedImage";
 import { fetchDataModuleFigures } from "@/api/client";
+import { BreakAtUrlSeparators } from "./BreakAtUrlSeparators";
 
 interface Figure {
   uri: string;
@@ -245,8 +246,8 @@ function FigureCard({ figure }: { figure: Figure }) {
             <p className="text-xs font-mono text-slate-400 mb-2">
               This figure's source format isn't renderable inline.
             </p>
-            <p className="text-[10px] font-mono text-slate-600 break-all">
-              Source: {figure.url}
+            <p className="text-[10px] font-mono text-slate-600 break-normal">
+              Source: <BreakAtUrlSeparators text={figure.url} />
             </p>
           </div>
         )}
@@ -270,8 +271,8 @@ function FigureCard({ figure }: { figure: Figure }) {
           // renderable — show URL text as a debug hint. Covers e.g.
           // .cgm / .tif / .pdf references that slipped through without
           // a manifest entry.
-          <p className="text-[10px] font-mono text-slate-500 break-all">
-            URL: {figure.url}
+          <p className="text-[10px] font-mono text-slate-500 break-normal">
+            URL: <BreakAtUrlSeparators text={figure.url} />
           </p>
         )}
       </div>

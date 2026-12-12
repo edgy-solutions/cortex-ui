@@ -29,6 +29,7 @@ import { slotSourceWords, rowSource } from "@/lib/slotSourceWords";
 import { interpretationRows, rowName, rowValue } from "@/components/AgenticCanvas/InterpretationStrip";
 import type { Artifact, SubjectCandidate } from "@/api/types";
 import type { LiveRead, LiveRowState } from "@/lib/liveRead";
+import { BreakAtUrlSeparators } from "./BreakAtUrlSeparators";
 
 /**
  * HowThisWasRead — the read-only account of how the question was understood.
@@ -357,8 +358,8 @@ function SettingsRow({ row, artifact }: { row: ReturnType<typeof interpretationR
       <span className="text-slate-500">{rowName(row)}</span>
       {row.used ? (
         <>
-          <span className="text-slate-300 break-all">
-            {rowValue(row)}
+          <span className="text-slate-300 break-normal">
+            <BreakAtUrlSeparators text={rowValue(row)} />
           </span>
           {words ? (
             <span data-slot-source-text className="text-slate-500 italic">
@@ -663,8 +664,8 @@ function DetailLine({
         {k}
       </div>
       <div className="flex items-start gap-2">
-        <span className="text-[11px] font-mono text-slate-300 flex-1 break-all">
-          {v}
+        <span className="text-[11px] font-mono text-slate-300 flex-1 break-normal">
+          <BreakAtUrlSeparators text={v} />
           {hint && (
             <span className="ml-1 text-[10px] text-slate-500 italic">{hint}</span>
           )}

@@ -5,6 +5,7 @@ import { taskKindTitle } from "@/lib/taskKindRegistry";
 import { useTaskKindStore } from "@/store/useTaskKindStore";
 import { formatRequestedBy } from "@/lib/requestedBy";
 import { taskStateWord } from "@/lib/taskDeclaration";
+import { BreakAtUrlSeparators } from "./BreakAtUrlSeparators";
 
 /**
  * HUD context for a selected TASK — the same contract the HUD gives an answer
@@ -62,13 +63,13 @@ export function TaskContextCard() {
 
       <div className="space-y-1.5">
         {rows
-          .filter(([, v]) => v)
+          .filter((r): r is [string, string] => Boolean(r[1]))
           .map(([k, v]) => (
             <div key={k} className="flex flex-col gap-0.5">
               <span className="text-[8px] font-mono uppercase tracking-widest text-slate-500">
                 {k}
               </span>
-              <span className="text-[10px] font-mono text-slate-300 break-all">{v}</span>
+              <span className="text-[10px] font-mono text-slate-300 break-normal"><BreakAtUrlSeparators text={v} /></span>
             </div>
           ))}
       </div>
