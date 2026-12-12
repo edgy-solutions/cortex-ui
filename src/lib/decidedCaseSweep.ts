@@ -18,6 +18,17 @@
  *
  * BOUNDED like the queue read (`QUEUE_READ_TIMEOUT_MS`): a sweep in flight is joined, so a case read that never
  * answered would freeze every later sweep.
+ *
+ * WHEN IT RUNS: on every queue tick (`QUEUE_REFRESH_MS`, 20 s), on the tab becoming visible, and — after the
+ * viewer's own act — at `CASE_CHECKS_AFTER_ACT_MS` (2, 5 and 10 s from the act; ruled 2026-12-11).
+ *
+ * LIMITS (each one a way the card can stay standing with no fault anywhere):
+ *  - UP TO ONE 20 s TICK OF LAG for a case that closes after the +10 s check, or for a card decided by someone
+ *    else, or in another tab: nothing pushes a closed case, so it is seen at the next tick (73fcd45, 2026-12-11:
+ *    both sandbox acts were refreshed away before any tick, and the BFF log had no `GET /cases/{id}`).
+ *  - A FOLLOW-UP THAT LANDS ON A SWEEP IN FLIGHT JOINS IT: if that sweep's read went out before the case closed,
+ *    the follow-up reports the older answer and the next check (or tick) sees the close.
+ *  - A refresh before any check reloads the queue, which does not serve decided rows; the card is gone, not swept.
  */
 import { fetchCase, type FetchCaseResult } from "@/lib/cases";
 import { QUEUE_READ_TIMEOUT_MS } from "@/lib/queueReadBound";
@@ -53,6 +64,13 @@ export function decidedByCase(tasks: readonly HumanTask[]): Map<string, string[]
   }
   return out;
 }
+
+/**
+ * When, after the viewer's own act, the hook checks the decided cases once more, each delay measured from the act
+ * (architect via Chris, 2026-12-11: "after a decision, check the case at 2, 5 and 10 seconds, then the 20-second
+ * timer."). A case usually closes within seconds of a decision, so waiting a whole timer period left the card standing.
+ */
+export const CASE_CHECKS_AFTER_ACT_MS = [2_000, 5_000, 10_000] as const;
 
 export interface DecidedCaseSweep {
   /** One sweep. A sweep in flight is joined. Resolves when every case read has answered or hit the bound. */

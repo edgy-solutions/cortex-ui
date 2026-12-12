@@ -55,6 +55,7 @@ vi.mock("@electric-sql/client", () => ({
 import { useHumanTaskSync } from "./useHumanTaskSync";
 import { QUEUE_REFRESH_MS } from "@/lib/humanTaskQueue";
 import { actOnHumanTask } from "@/api/client";
+import { reportActed } from "@/api/acted";
 import { useHumanTaskStore } from "@/store/useHumanTaskStore";
 
 const QUEUE = "GET /me/queue";
@@ -193,5 +194,74 @@ describe("Q5: visibility", () => {
     setVisibility("hidden");
     await flush();
     expect(count(QUEUE)).toBe(before);
+  });
+});
+
+describe("Q6: after the viewer's own act, the decided cases are checked at 2, 5 and 10 seconds (architect via Chris, 2026-12-11)", () => {
+  const CASE_READ = "GET /cases/case-w1";
+  const seedDecided = () =>
+    useHumanTaskStore.setState({
+      tasks: [{
+        id: "w1", taskId: "wf-w1:step", workflowId: "wf-w1", audience: "widget_review:bench-3", kind: "widget_review",
+        status: "approved", title: "widget w1", summary: "", requestedBy: "", subjectRef: null, createdAt: 1, caseId: "case-w1",
+      }],
+    });
+  // The case read is raw `fetch` (`fetchCaseResponse`, a declared transport exception), NOT axios — so it is
+  // stubbed at the global, as `decidedCaseLeaves.e2e.test.tsx` does, and logged into the same `h.log`.
+  const serveStage = (stage: string) => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      const path = new URL(String(url), "http://x").pathname;
+      h.log.push(`GET ${path.endsWith("/cases/case-w1") ? "/cases/case-w1" : path}`);
+      if (!path.endsWith("/cases/case-w1")) return new Response("{}", { status: 404 });
+      const body = { subject_ref: "case-w1", stage, instances: [] };
+      return new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+    }));
+  };
+  afterEach(() => { vi.unstubAllGlobals(); });
+  const mountDecided = async (stage = "running") => {
+    serveStage(stage);
+    const r = renderHook(() => useHumanTaskSync());
+    await flush();
+    seedDecided();
+    h.log.length = 0;
+    return r;
+  };
+
+  it("case reads land at +2000, +5000 and +10000 ms from the act, none before each", async () => {
+    await mountDecided();
+    reportActed("w1");
+    const at = async (ms: number) => { await vi.advanceTimersByTimeAsync(ms); return count(CASE_READ); };
+    expect(await at(1999), "no case read before the first follow-up (+1999)").toBe(0);
+    expect(await at(1), "first follow-up at +2000").toBe(1);
+    expect(await at(2999), "still one just before +5000 (+4999)").toBe(1);
+    expect(await at(1), "second follow-up at +5000, measured from the act, not chained").toBe(2);
+    expect(await at(4999), "still two just before +10000 (+9999)").toBe(2);
+    expect(await at(1), "third follow-up at +10000").toBe(3);
+  });
+
+  it("a closed case drops the decided row at the +2000 ms check, with no tick and no remount", async () => {
+    await mountDecided("closed");
+    reportActed("w1");
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(useHumanTaskStore.getState().tasks.length, "row stays until the first follow-up").toBe(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(useHumanTaskStore.getState().tasks, "closed case leaves at the +2000 check").toEqual([]);
+  });
+
+  it("unmounting at +1000 ms after the act cancels every follow-up", async () => {
+    const { unmount } = await mountDecided();
+    reportActed("w1");
+    await vi.advanceTimersByTimeAsync(1000);
+    unmount();
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(count(CASE_READ), "cleanup clears the pending follow-up timers").toBe(0);
+  });
+
+  it("control: without an act, no case read before the first 20 s tick", async () => {
+    await mountDecided();
+    await vi.advanceTimersByTimeAsync(QUEUE_REFRESH_MS - 1);
+    expect(count(CASE_READ), "reads in the act arms come from the act, not the timer").toBe(0);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(count(CASE_READ), "the 20 s tick still sweeps").toBe(1);
   });
 });
