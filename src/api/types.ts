@@ -690,6 +690,12 @@ export interface Artifact {
     archetype?: string;
     component_uri?: string;
     /**
+     * THE ANSWER'S ACCOUNT SENTENCE: what it covered, left out or did not answer, in the
+     * producer's words, one per line. Absent when there is nothing to say. Declared HERE, at the
+     * answer level, and drawn under any card kind (ruled 2026-12-12; `lib/accountText.ts`).
+     */
+    account_text?: string;
+    /**
      * HOW THE ARCHETYPE ABOVE WAS CHOSEN — the selector's own provenance.
      *
      * It sits BESIDE `archetype` because it is an account of that one field: which capability

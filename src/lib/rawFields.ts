@@ -32,6 +32,13 @@ export type RawFieldsResult =
  * measures through this module, so it excuses the same keys (2026-12-11). Keyed by archetype;
  * "*" means every component.
  *
+ * THIS IS THE DECLARATION OF `source_persona` (ruled 2026-12-12: it stays on the card payload
+ * where it is drawn, and is declared). The shared persona label, the canvas's persona tabs and the
+ * stage card's chip draw it for EVERY kind, so it is declared once here and in no contract's
+ * `fields` — those are registered with the backend as `expected_fields`, which card selection
+ * reads. `subject_concept` is the opposite case: five kinds draw it as their title and those five
+ * contracts declare it. `subjectAndPersona.test.ts` holds both.
+ *
  * CHECKABLE: `rawFields.test.ts` asserts each name appears as `comp.<name>` in
  * SemanticInterpreter.tsx's SOURCE TEXT — file-wide for "*", and inside that archetype's own
  * `case` block otherwise. A name here that the interpreter stops reading is a red.

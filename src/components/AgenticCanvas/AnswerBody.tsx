@@ -1,7 +1,9 @@
+import { useMemo } from "react";
 import { AlertTriangle } from "lucide-react";
 import type { Artifact } from "@/api/types";
 import { SemanticInterpreter } from "@/components/registry/SemanticInterpreter";
 import { MethodBlockView } from "./MethodBlockView";
+import { splitAccount } from "@/lib/accountText";
 import { answerSummary, hasCapturedSummary } from "@/lib/answerDisplay";
 import { readArtifactMethod } from "@/lib/cardExport";
 import { readFallbackDisclosure, splitFallbackComponents } from "@/lib/fallbackDisclosure";
@@ -96,10 +98,17 @@ export function AnswerBody(props: AnswerBodyProps) {
 function AnswerBodyInner({ artifact, components, hidePersona, previewRows }: AnswerBodyProps) {
   const disclosure = readFallbackDisclosure(artifact.routing);
   const { shown, withheld } = splitFallbackComponents(artifact.routing, components);
+  // Memoised so a document whose appended copy came off keeps one identity between renders.
+  const account = useMemo(
+    () => splitAccount(artifact.rendered_output, components),
+    [artifact.rendered_output, components],
+  );
+  // Nothing withheld means `shown` IS `components`, so the split above is of what is drawn.
+  const drawn = withheld === 0 ? account.components : shown;
 
   const interpreter = (
     <SemanticInterpreter
-      payload={{ components: shown as unknown[] as never[] }}
+      payload={{ components: drawn as unknown[] as never[] }}
       artifactId={artifact.id}
       hidePersona={hidePersona}
       previewRows={previewRows}
@@ -125,6 +134,16 @@ function AnswerBodyInner({ artifact, components, hidePersona, previewRows }: Ans
   const method = readArtifactMethod(components, artifact.rendered_output);
   const methodView = withheld === 0 ? <MethodBlockView method={method} /> : null;
 
+  // THE ACCOUNT SENTENCE, under any card kind (ruled 2026-12-12). It describes the answer as a
+  // whole ("Showing 10 of 40."), so it follows the envelope-level method's rule: not drawn when a
+  // component it describes was withheld. Plain text, never markdown: it quotes the reader's words.
+  const accountView =
+    withheld === 0 && account.text !== null ? (
+      <p data-account-text className="mt-2 whitespace-pre-line break-words font-mono text-[11px] leading-snug text-slate-300">
+        {account.text}
+      </p>
+    ) : null;
+
   // Routing reached a specialist. Byte-for-byte the previous behaviour — a non-fallback answer
   // must not acquire so much as a wrapper, or every card in the app pays for this. A Fragment
   // adds no DOM node, so a card with no method (the common case — see `MethodBlockView`) still
@@ -133,6 +152,7 @@ function AnswerBodyInner({ artifact, components, hidePersona, previewRows }: Ans
     return (
       <>
         {interpreter}
+        {accountView}
         {methodView}
       </>
     );
@@ -195,6 +215,7 @@ function AnswerBodyInner({ artifact, components, hidePersona, previewRows }: Ans
       {/* What the split kept: requests, which ask rather than assert. Nothing is rendered when
           there are none, because an empty interpreter draws its own chrome around nothing. */}
       {shown.length > 0 && interpreter}
+      {accountView}
       {methodView}
     </div>
   );
