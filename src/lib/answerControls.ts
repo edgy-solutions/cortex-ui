@@ -145,8 +145,8 @@ export function buildRerunBody(c: AnswerControls, chosen: Record<string, string>
 export type RerunOutcome = "applied" | "value_refused" | "measure_refused" | "failed";
 
 /**
- * A re-run ends with `final_payload` then `stream_end`, with no new event (architect). The
- * `final_payload` data carries `{id, rerun_of, outcome}`; this reads that data object. An unknown
+ * A re-run ends with `stream_end`, whose data carries `{id, rerun_of, outcome}` (producer
+ * `_end` and the success path, gateway.py at 24ed5d2c); this reads that data object. An unknown
  * or missing `outcome` reads as `value_refused` (`failed` is the one exception: the run failed, and
  * the card draws the ordinary failure card, not a refusal): hiding is the safe default (#666 17.7 (2)).
  */

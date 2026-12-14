@@ -1,0 +1,280 @@
+{
+  "origin": "BUILT, not captured: no re-run has been captured live. Built 2026-12-14 from invincible-agent 24ed5d2cadebc9a22257fd2ec00d2d77db26fd6a (0.4.101). interview_request = docs/api/cortex-bff.openapi.json components.schemas.InterviewRequest verbatim; the route = the same file's paths['/interview/stream'].post requestBody $ref. rerun_fields = gateway.py _RERUN_FIELDS. rerun_forbids = the fields _rerun_prestream refuses beside a rerun (message when non-blank). stream_end = the data _end and the success path write: {id, rerun_of, outcome}. pipeline_error = _perror's message key. refusal_409 = _rerun_refusal(409, 'rerun_not_newest', ..., newest=...) as FastAPI serves an HTTPException detail. body = get_answer_body's keys, its controls = iagent_pure/answer_controls.py build_controls for ONE spoken declaration with a plain values list and value_labels. Ids and values INVENTED.",
+  "producer_sha": "24ed5d2cadebc9a22257fd2ec00d2d77db26fd6a",
+  "route": {
+    "method": "POST",
+    "path": "/interview/stream",
+    "request_body_ref": "#/components/schemas/InterviewRequest"
+  },
+  "interview_request": {
+    "properties": {
+      "active_domains": {
+        "anyOf": [
+          {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Active Domains"
+      },
+      "active_persona": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Active Persona"
+      },
+      "answering_artifact_id": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Answering Artifact Id"
+      },
+      "artifact_id": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Artifact Id"
+      },
+      "askable_pick": {
+        "anyOf": [
+          {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Askable Pick"
+      },
+      "bound_slots": {
+        "anyOf": [
+          {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Bound Slots"
+      },
+      "current_graph_json": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Current Graph Json"
+      },
+      "frontend_id": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Frontend Id"
+      },
+      "frontend_version": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Frontend Version"
+      },
+      "message": {
+        "title": "Message",
+        "type": "string"
+      },
+      "rerun": {
+        "anyOf": [
+          {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Rerun"
+      },
+      "seed_panel": {
+        "anyOf": [
+          {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Seed Panel"
+      },
+      "session_id": {
+        "title": "Session Id",
+        "type": "string"
+      },
+      "spoken_answer": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Spoken Answer"
+      },
+      "spoken_slot": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Spoken Slot"
+      }
+    },
+    "required": [
+      "message",
+      "session_id"
+    ],
+    "title": "InterviewRequest",
+    "type": "object"
+  },
+  "rerun_fields": [
+    "of",
+    "bindings",
+    "filters"
+  ],
+  "rerun_forbids": [
+    "message",
+    "askable_pick",
+    "answering_artifact_id",
+    "seed_panel",
+    "spoken_slot",
+    "spoken_answer"
+  ],
+  "stream_end_applied": {
+    "id": "urn:li:answerArtifact:rerun-x-0001",
+    "rerun_of": "urn:li:answerArtifact:orig-0001",
+    "outcome": "applied"
+  },
+  "stream_end_failed": {
+    "id": "urn:li:answerArtifact:rerun-x-0002",
+    "rerun_of": "urn:li:answerArtifact:orig-0001",
+    "outcome": "failed"
+  },
+  "pipeline_error": {
+    "message": "the askable measures list could not be read",
+    "kind": "verifying_route",
+    "retryable": false,
+    "cause": "rerun_cannot_check"
+  },
+  "refusal_409": {
+    "detail": {
+      "cause": "rerun_not_newest",
+      "message": "only the newest answer is re-run",
+      "newest": "urn:li:answerArtifact:newer-0001"
+    }
+  },
+  "body_of_original": {
+    "id": "urn:li:answerArtifact:orig-0001",
+    "rendered_output": {
+      "components": []
+    },
+    "routing": {
+      "about": {
+        "label": "Subject label",
+        "uri": "http://x/s#S",
+        "confidence": 0.9
+      },
+      "action": {
+        "label": "Action label",
+        "iri": "mesh:verbX",
+        "confidence": 0.9,
+        "classify_called": true,
+        "candidate_count": 1
+      },
+      "handled_by": {
+        "engine_name": "e",
+        "provider": "e",
+        "endpoint_url": "http://e/x"
+      }
+    },
+    "resolved_intent": {
+      "verb_iri": "mesh:verbX",
+      "subject_uri": "http://x/s#S",
+      "settings": {
+        "p_period": {
+          "value": "q-1",
+          "source": "spoken",
+          "value_label": "Quarter one"
+        }
+      }
+    },
+    "rerun_of": null,
+    "outcome": null,
+    "controls": {
+      "of": "urn:li:answerArtifact:orig-0001",
+      "measure": "mesh:verbX",
+      "measure_version": null,
+      "params": [
+        {
+          "name": "p_period",
+          "label": "Period",
+          "kind": "one",
+          "required": true,
+          "value": "q-1",
+          "source": "spoken",
+          "value_label": "Quarter one",
+          "options": [
+            {
+              "value": "q-1",
+              "label": "Quarter one"
+            },
+            {
+              "value": "q-2",
+              "label": "Quarter two"
+            }
+          ]
+        }
+      ],
+      "rerun": "allowed"
+    }
+  }
+}

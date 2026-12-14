@@ -663,6 +663,117 @@ export async function streamInterviewResponse(
   });
 }
 
+// ── Re-running one answer (answerControls) ─────────────────────────────────────────────
+/**
+ * The live re-run transport: ONE re-run of a stored answer with new settings, on the SAME route as
+ * the ask (`POST /interview/stream`; producer `orchestrate`, gateway.py at 24ed5d2c, the handler
+ * carries both paths). The body is `{frontend_id, message: "", session_id, rerun: {of, bindings}}`:
+ * `_rerun_prestream` refuses a re-run that carries any other turn field, and refuses an unknown key
+ * inside `rerun`. `rerun` is in `InterviewRequest` from invincible-agent ef3d450c (0.4.101 at
+ * 24ed5d2c), NOT in the BFF snapshot at the sibling pin (0.4.92); the request is sealed by
+ * `src/lib/rerunTransport.live.test.ts` against the producer's schema at 24ed5d2c.
+ *
+ * Outcomes, as `RerunTransport.rerun` declares them:
+ * - a non-2xx answer before the stream -> `refused` with the status and the body as served (JSON,
+ *   else text). 401 joins the sign-in gate like every other transport.
+ * - `stream_end` -> `end`, its data `{id, rerun_of, outcome}` verbatim. When a `pipeline_error`
+ *   came first, its own `message` rides as `reason`, and the trace id this call sent rides as
+ *   `trace_id`, each only when the data has none.
+ * - anything else (a network failure, a stream that closes without `stream_end`) -> `failed`.
+ */
+export async function rerunAnswer(
+  rerun: { of: string; bindings: Record<string, string> },
+  signal: AbortSignal,
+): Promise<
+  | { kind: "end"; end: unknown }
+  | { kind: "refused"; status: number; body: unknown }
+  | { kind: "failed"; traceId: string | null; message: string }
+> {
+  const traceId = crypto.randomUUID();
+  const token = await waitForToken();
+  const body = JSON.stringify({
+    frontend_id: CORTEX_UI_FRONTEND_ID,
+    message: "",
+    session_id: `rerun-${crypto.randomUUID()}`,
+    rerun: { of: rerun.of, bindings: rerun.bindings },
+  });
+  const ctrl = new AbortController();
+  const onAbort = () => ctrl.abort();
+  signal.addEventListener("abort", onAbort);
+  let end: Record<string, unknown> | null = null;
+  let errorMessage: string | null = null;
+  let refused: { status: number; body: unknown } | null = null;
+  try {
+    await fetchEventSource(`${API_URL}${opPath("POST /interview/stream", {})}`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Trace-Id": traceId,
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body,
+      signal: ctrl.signal,
+      // A POST that starts work: never reopened on a tab switch (see streamInterviewResponse).
+      openWhenHidden: true,
+      async onopen(response) {
+        if (response.ok && response.headers.get("content-type")?.startsWith("text/event-stream")) return;
+        if (response.status === 401 && gateActive()) throw onUnauthorized();
+        if (response.status === 403) reportForbidden("POST /interview/stream");
+        const text = await response.text().catch(() => "");
+        let parsed: unknown = text;
+        try {
+          parsed = JSON.parse(text);
+        } catch {
+          /* not JSON: the text as served */
+        }
+        refused = { status: response.status, body: parsed };
+        throw refused;
+      },
+      onmessage(msg) {
+        if (msg.event === "pipeline_error") {
+          try {
+            const d = JSON.parse(msg.data) as unknown;
+            if (typeof d === "object" && d !== null && typeof (d as { message?: unknown }).message === "string") {
+              errorMessage = (d as { message: string }).message;
+            }
+          } catch {
+            /* unreadable: no reason */
+          }
+          return;
+        }
+        if (msg.event === "stream_end") {
+          let d: unknown = null;
+          try {
+            d = JSON.parse(msg.data);
+          } catch {
+            d = null;
+          }
+          end = typeof d === "object" && d !== null && !Array.isArray(d) ? { ...(d as Record<string, unknown>) } : {};
+          ctrl.abort();
+        }
+      },
+      onclose() {
+        throw new Error("the re-run stream closed before it ended");
+      },
+      onerror(err) {
+        throw err;
+      },
+    });
+  } catch (err) {
+    if (err instanceof SignInRequiredError) throw err;
+    if (refused) return { kind: "refused", ...(refused as { status: number; body: unknown }) };
+    return { kind: "failed", traceId, message: err instanceof Error ? err.message : "re-run failed" };
+  } finally {
+    signal.removeEventListener("abort", onAbort);
+  }
+  if (refused) return { kind: "refused", ...(refused as { status: number; body: unknown }) };
+  if (end === null) return { kind: "failed", traceId, message: "the re-run stream ended without its result" };
+  const e = end as Record<string, unknown>;
+  if (errorMessage !== null && !("reason" in e)) e.reason = errorMessage;
+  if (e.outcome !== "applied" && !("trace_id" in e)) e.trace_id = traceId;
+  return { kind: "end", end: e };
+}
+
 // ── Canvas seeding ─────────────────────────────────────────────────────────────────────
 /**
  * Seed a canvas for ONE TEMPLATE, by id -- the route is the one declaration of whether it can.

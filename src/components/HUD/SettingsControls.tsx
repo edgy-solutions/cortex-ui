@@ -16,6 +16,9 @@ import { BreakAtUrlSeparators } from "./BreakAtUrlSeparators";
  * number.
  */
 
+/** Said on a setting the server would need a search for: only the menu settings can be changed for now. */
+export const MENU_ONLY_NOTE = "only the menu settings can be changed here for now";
+
 const ROW_CLASS = "ml-[22px] text-[11px] font-mono flex flex-wrap items-baseline gap-x-2";
 
 function asText(param: ControlParam): string {
@@ -34,7 +37,7 @@ function SearchControl({ cardId, param, shown, onChoose }: { cardId: string; par
 
   const run = async (text: string, after: string | null) => {
     const t = getRerunTransport();
-    if (!t) return;
+    if (!t?.searchValues) return;
     ac.current?.abort();
     const c = (ac.current = new AbortController());
     try {
@@ -160,6 +163,18 @@ export function SettingsControls({
   const controlRow = (p: ControlParam) => {
     const how = drawAs(p);
     if (allowed !== true || how.as === "text") return textRow(p);
+    // No search route: a search-kind setting is shown, not offered, and says why.
+    if (how.as === "search" && !getRerunTransport()?.searchValues) {
+      return (
+        <div key={p.name} data-slot={p.name} data-slot-source={p.source || "absent"} className={ROW_CLASS}>
+          <span className="text-slate-500">{p.label || p.name}</span>
+          <span className="text-slate-300 break-normal"><BreakAtUrlSeparators text={asText(p)} /></span>
+          <span data-rerun-menu-only={p.name} className="text-slate-500 italic">
+            {MENU_ONLY_NOTE}
+          </span>
+        </div>
+      );
+    }
     const shown = shownOf(p);
     const opts = how.as === "select" ? optionsOf(p) : [];
     const notOffered = how.as === "select" && shown !== "" && !opts.some((o) => o.value === shown);

@@ -1,12 +1,15 @@
 /**
- * The injected transport under the live settings controls. Its default is `null` = not wired.
+ * The injected transport under the live settings controls. Its DEFAULT is the live one,
+ * `rerunAnswer` in `src/api/client.ts` (POST /interview/stream with `rerun`), so no bootstrap step
+ * can leave it unwired: until 0.4.12 the default was `null` and nothing in production set it, so
+ * the controls never drew (`HowThisWasRead` gates on a transport). Tests replace it with
+ * `setRerunTransport`; `null` still means "not wired" and draws nothing live.
  *
- * The server has built neither the `rerun` field nor the search route, and the committed OpenAPI
- * snapshot declares neither, so `src/api/client.ts` carries no call for them
- * (`client.requestSeal.test.ts`). The real implementation is a later commit, once the snapshot
- * declares the key and the route; that seal will then cover it.
+ * Search: the server has no search route, so the live transport has no `searchValues`, and a
+ * search-kind setting is drawn as text with a note that only the menu settings can be changed.
  */
 import type { ControlOption, RerunBody } from "@/lib/answerControls";
+import { rerunAnswer } from "@/api/client";
 
 export interface RerunTransport {
   rerun(
@@ -17,11 +20,15 @@ export interface RerunTransport {
     | { kind: "refused"; status: number; body: unknown } // a pre-stream 4xx, fed to readRerunRefusal
     | { kind: "failed"; traceId: string | null; message: string }
   >;
-  /** Never sends `limit`: 50 is the server's number and cortex holds none. */
-  searchValues(answerId: string, param: string, q: string, after: string | null, signal: AbortSignal): Promise<unknown>; // raw {values:[{value,label}], next?}
+  /** Never sends `limit`: 50 is the server's number and cortex holds none. Absent = no search route:
+   *  a search-kind setting is not offered as editable. */
+  searchValues?(answerId: string, param: string, q: string, after: string | null, signal: AbortSignal): Promise<unknown>; // raw {values:[{value,label}], next?}
 }
 
-let current: RerunTransport | null = null;
+/** The live transport: the re-run only. */
+export const LIVE_RERUN_TRANSPORT: RerunTransport = { rerun: (body, signal) => rerunAnswer(body, signal) };
+
+let current: RerunTransport | null = LIVE_RERUN_TRANSPORT;
 
 export function setRerunTransport(t: RerunTransport | null): void {
   current = t;

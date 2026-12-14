@@ -103,6 +103,13 @@ const ARMS: Record<string, () => Promise<void>> = {
     expect((err as Response).status).toBe(403);
     expect(reported).toEqual(["POST /interview/stream"]);
   },
+  rerunAnswer: async () => {
+    sse.status = 403;
+    const out = await client.rerunAnswer({ of: "a1", bindings: { p: "v" } }, new AbortController().signal);
+    // The same refusal shape every other non-stream status returns: reporting the 403 changes nothing the caller reads.
+    expect(out).toEqual({ kind: "refused", status: 403, body: "no" });
+    expect(reported).toEqual(["POST /interview/stream"]);
+  },
   saveCanvasesUrgently: async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response("no", { status: 403 })));
     await expect(client.saveCanvasesUrgently([])).resolves.toBeUndefined();

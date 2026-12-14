@@ -366,6 +366,7 @@ const NOT_TRANSPORT: Record<string, string> = {
   fetchIllustrationContent: "GET {content_path}: producer-chosen path from an ILLUSTRATION payload, guarded by gatewayRelativePath; not a BFF op (consumed-routes.md, 'Not BFF routes')",
   downloadDrillRows: "POST /finance/drill_rows/download (invincible-agent #603, in 0.4.94 at 8c63f83a), not in the BFF snapshot at the sibling pin; the path is spelled once in src/lib/drillRows.ts and the request is sealed by src/components/drill/DrillPanel.test.tsx",
   fetchExampleQuestions: "GET /example_questions (invincible-agent #754 at c37bcab3, on master at dae054f7), not in the BFF snapshot at the sibling pin; the path is spelled once in src/lib/exampleQuestions.ts and the request is sealed by src/api/client.exampleQuestions.test.ts",
+  rerunAnswer: "POST /interview/stream with `rerun` (invincible-agent ef3d450c, in 0.4.101 at 24ed5d2c): the op is declared, the `rerun` key is not in the BFF snapshot at the sibling pin (0.4.92); the request is sealed against the producer's InterviewRequest at 24ed5d2c by src/lib/rerunTransport.live.test.tsx",
   fetchCaseArtifact: "GET {output_artifact.uri}: the URI the case payload carries (GET /cases/{case_id}/action, a declared op reached untyped through the shared api instance, bearer attached), guarded by gatewayRelativePath",
 };
 
