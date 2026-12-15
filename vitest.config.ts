@@ -48,6 +48,10 @@ export const SOURCE_SCANS = [
   "src/lib/noNodeBuiltinsInTheBundle.test.ts",
   "src/lib/seedPortfolioCanvas.reachability.test.ts",
   "src/runtimeConfig.guard.test.ts",
+  // ── whole-tree walkers, 12-15: each read every file under src/ inside the unit project's 5 s ──
+  "src/auth/noAuthReads.test.ts",
+  "src/lib/noCurrencySymbol.census.test.ts",
+  "src/lib/noScrollIntoView.census.test.ts",
 ];
 
 /** The limit for a whole-tree check (the `source-scans` project). Everything else keeps 5 s. */
