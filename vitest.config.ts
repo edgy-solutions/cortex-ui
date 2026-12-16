@@ -52,6 +52,15 @@ export const SOURCE_SCANS = [
   "src/auth/noAuthReads.test.ts",
   "src/lib/noCurrencySymbol.census.test.ts",
   "src/lib/noScrollIntoView.census.test.ts",
+  // ── the census of 12-15 (architect): every other test that recurses from src/ or the repo root ──
+  "src/archetypes/model-explanation/proposedMarker.test.ts",
+  "src/components/ApprovalTask/caseFailedNotice.test.tsx",
+  "src/components/ApprovalTask/queueStaleNotice.test.tsx",
+  "src/components/drill/DrillPanel.test.tsx",
+  "src/lib/documents.test.tsx",
+  "src/lib/noSessionsReads.test.ts",
+  "src/lib/queueReadCensus.test.ts",
+  "src/registry/frontendCapabilities.componentCensus.test.ts",
 ];
 
 /** The limit for a whole-tree check (the `source-scans` project). Everything else keeps 5 s. */
