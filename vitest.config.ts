@@ -48,6 +48,21 @@ export const SOURCE_SCANS = [
   "src/lib/noNodeBuiltinsInTheBundle.test.ts",
   "src/lib/seedPortfolioCanvas.reachability.test.ts",
   "src/runtimeConfig.guard.test.ts",
+  // ── whole-tree walkers, 12-15: each read every file under src/ inside the unit project's 5 s ──
+  "src/auth/noAuthReads.test.ts",
+  "src/lib/noCurrencySymbol.census.test.ts",
+  "src/lib/noScrollIntoView.census.test.ts",
+  // ── the census of 12-15 (architect): every other test that recurses from src/ or the repo root ──
+  "src/archetypes/model-explanation/proposedMarker.test.ts",
+  "src/components/ApprovalTask/caseFailedNotice.test.tsx",
+  "src/components/ApprovalTask/queueStaleNotice.test.tsx",
+  "src/components/drill/DrillPanel.test.tsx",
+  "src/lib/documents.test.tsx",
+  "src/lib/noSessionsReads.test.ts",
+  "src/lib/queueReadCensus.test.ts",
+  "src/registry/frontendCapabilities.componentCensus.test.ts",
+  // ── the guard, 12-16: refuses a whole-tree walk in unit, and walks src/ itself to do it ──
+  "src/lib/noWholeTreeWalkInUnit.test.ts",
 ];
 
 /** The limit for a whole-tree check (the `source-scans` project). Everything else keeps 5 s. */
