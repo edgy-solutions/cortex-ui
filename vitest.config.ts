@@ -61,6 +61,8 @@ export const SOURCE_SCANS = [
   "src/lib/noSessionsReads.test.ts",
   "src/lib/queueReadCensus.test.ts",
   "src/registry/frontendCapabilities.componentCensus.test.ts",
+  // ── the guard, 12-16: refuses a whole-tree walk in unit, and walks src/ itself to do it ──
+  "src/lib/noWholeTreeWalkInUnit.test.ts",
 ];
 
 /** The limit for a whole-tree check (the `source-scans` project). Everything else keeps 5 s. */
