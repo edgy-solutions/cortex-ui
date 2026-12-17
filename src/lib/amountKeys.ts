@@ -1,3 +1,5 @@
+import { isFeatureEnabled } from "@/lib/featureFlags";
+
 /**
  * Two keys the finance engine puts beside an amount (invincible-agent #590, #601, #610):
  * `row_count`, how many rows the amount was made from, and `drill`, an opaque token that stands for
@@ -9,12 +11,26 @@
  */
 const OPAQUE_KEYS: ReadonlySet<string> = new Set(["drill"]);
 
+/**
+ * DIAGNOSTIC keys (architect 2026-12-16, via Chris): an engine's `execution_trace` ("the internal
+ * reasoning logs or trajectory of the agent", invincible-agent `contracts.baml`) reached the person
+ * as a table row under engine E's answers (B1, B2 on 0.4.102). It is kept for a debug view only:
+ * drawn when the `debugTrace` flag is on (a deployment's VITE_FEATURES, or one browser's
+ * `cortex.debugTrace`), and hidden from every other render. The rule is the KEY at any depth, as
+ * for `drill`, so every surface that filters through this module hides it.
+ *
+ * Cortex has no per-user admin signal. An admin-only view needs the server to say who is one; until
+ * then the flag is the debug view. `noExecutionTrace.test.tsx` holds it.
+ */
+const DIAGNOSTIC_KEYS: ReadonlySet<string> = new Set(["execution_trace"]);
+
 export const ROW_COUNT_KEY = "row_count";
 export const ROW_COUNT_LABEL = "Row count";
 
-export const isOpaqueKey = (key: string): boolean => OPAQUE_KEYS.has(key);
+export const isOpaqueKey = (key: string): boolean =>
+  OPAQUE_KEYS.has(key) || (DIAGNOSTIC_KEYS.has(key) && !isFeatureEnabled("debugTrace"));
 
-/** An object's keys, less the opaque ones, in its own order. */
+/** An object's keys, less the opaque (and, outside the debug view, diagnostic) ones, in its own order. */
 export const visibleKeys = (o: object): string[] => Object.keys(o).filter((k) => !isOpaqueKey(k));
 
 /** The key as drawn. Every other key is the producer's own name, unchanged (ADR-0045). */
