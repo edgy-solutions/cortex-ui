@@ -15,7 +15,13 @@
  * `import("@/api/types").X` by its leftmost name. A form that names nothing (namespace, default,
  * side-effect, `export *`, a dynamic `import()` call) is refused, because the count could not see
  * what it uses. The file is parsed with the TypeScript compiler, so a comment or a string that
- * mentions the path is not a use, and the path is resolved, so another module named `types` is not.
+ * mentions the path is not a use. Each specifier is resolved by the compiler's own module resolution
+ * against tsconfig.json, so every spelling tsc accepts for the file counts, and another module named
+ * `types` does not.
+ *
+ * LIMIT, per-file by construction: a file that re-exports a hand-written name (today
+ * `SemanticInterpreter.tsx` re-exports `SemanticUIContainer`) counts once, and a consumer that imports
+ * the name through that file is not counted. Move such a re-export's consumers with it.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -26,24 +32,35 @@ import committed from "./handTypes.count.json";
 
 const ROOT = path.resolve(__dirname, "../..");
 const SRC = path.join(ROOT, "src");
-const TARGET = "src/api/types";
-
 type Census = { uses: { file: string; name: string }[]; refused: { file: string; form: string }[] };
 
-/** Resolve a module specifier written in `file` to a repo-relative path without extension, or null. */
-const resolveSpec = (file: string, spec: string): string | null => {
-  let abs: string;
-  if (spec.startsWith("@/")) abs = path.join(SRC, spec.slice(2));
-  else if (spec.startsWith(".")) abs = path.resolve(path.dirname(path.join(ROOT, file)), spec);
-  else return null;
-  return path.relative(ROOT, abs).replace(/\\/g, "/").replace(/\.(ts|tsx)$/, "").replace(/\/index$/, "");
+// A specifier is a use when THE COMPILER resolves it to src/api/types.ts, whatever its spelling: the
+// `@/` alias, a relative path, the bare `src/api/types` that `baseUrl: "."` allows, a `.js`/`.ts`
+// extension that bundler resolution maps onto the .ts file. gov found the last two passing tsc while
+// a spelling-based census missed them (#79, 2026-12-18), so the census asks the resolver tsc uses,
+// with the options parsed from the same tsconfig.json.
+const TSCONFIG = ts.readConfigFile(path.join(ROOT, "tsconfig.json"), ts.sys.readFile);
+const PARSED = ts.parseJsonConfigFileContent(TSCONFIG.config, ts.sys, ROOT);
+const OPTIONS = PARSED.options;
+const canon = (p: string) => {
+  const s = path.resolve(p).replace(/\\/g, "/");
+  return ts.sys.useCaseSensitiveFileNames ? s : s.toLowerCase();
+};
+const TARGET_FILE = path.join(SRC, "api", "types.ts");
+const TARGET = canon(TARGET_FILE);
+const CACHE = ts.createModuleResolutionCache(ROOT, (f) => (ts.sys.useCaseSensitiveFileNames ? f : f.toLowerCase()), OPTIONS);
+
+/** True when the compiler resolves `spec`, written in repo-relative `file`, to src/api/types.ts. */
+const resolvesToTarget = (file: string, spec: string): boolean => {
+  const r = ts.resolveModuleName(spec, path.join(ROOT, file), OPTIONS, ts.sys, CACHE).resolvedModule;
+  return !!r && canon(r.resolvedFileName) === TARGET;
 };
 
 /** The uses of the hand-written types in one file's source text. `file` is repo-relative. */
 export function censusOf(file: string, text: string): Census {
   const out: Census = { uses: [], refused: [] };
   const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, file.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
-  const hits = (e: ts.Expression | undefined) => !!e && ts.isStringLiteralLike(e) && resolveSpec(file, e.text) === TARGET;
+  const hits = (e: ts.Expression | undefined) => !!e && ts.isStringLiteralLike(e) && resolvesToTarget(file, e.text);
   const use = (name: string) => out.uses.push({ file, name });
   const refuse = (form: string) => out.refused.push({ file, form });
   const visit = (n: ts.Node) => {
@@ -139,6 +156,25 @@ describe("the census counts every form, and only the hand-written module", () =>
     expect(names(`import type { A } from "@/api/types.ts";`)).toEqual(["A"]);
   });
 
+  it("counts every spelling the compiler resolves to types.ts: baseUrl, .js, and a detour", () => {
+    // gov's two probes on #79: both pass tsc with 0 errors, so both are uses.
+    expect(names(`import type { Artifact } from "src/api/types";`)).toEqual(["Artifact"]);
+    expect(names(`import type { Artifact } from "@/api/types.js";`)).toEqual(["Artifact"]);
+    expect(names(`import type { A } from "./types.js";`, "src/api/client.ts")).toEqual(["A"]);
+    expect(names(`import type { A } from "@/lib/../api/types";`)).toEqual(["A"]);
+    expect(names(`let x: import("src/api/types").A;`)).toEqual(["A"]);
+    expect(names(`export type { A } from "src/api/types.js";`)).toEqual(["A"]);
+    expect(refused(`import * as T from "src/api/types.js";`)).toEqual(["namespace import * as T"]);
+  });
+
+  it("the resolver is the one tsc uses: tsconfig parsed clean, its options in force, the target present", () => {
+    expect(TSCONFIG.error, "tsconfig.json read").toBeUndefined();
+    expect(PARSED.errors.map((d) => ts.flattenDiagnosticMessageText(d.messageText, "\n")), "tsconfig.json parsed").toEqual([]);
+    expect(OPTIONS.moduleResolution, "moduleResolution from tsconfig").toBe(ts.ModuleResolutionKind.Bundler);
+    expect(OPTIONS.paths?.["@/*"], "the @/ alias from tsconfig").toBeDefined();
+    expect(fs.existsSync(TARGET_FILE), "src/api/types.ts").toBe(true);
+  });
+
   it("counts a re-export and an inline import type by name", () => {
     expect(names(`export type { A } from "@/api/types";`)).toEqual(["A"]);
     expect(names(`let x: import("@/api/types").A["b"];`)).toEqual(["A"]);
@@ -149,6 +185,8 @@ describe("the census counts every form, and only the hand-written module", () =>
     expect(names(`import type { A } from "./types";`)).toEqual([]);
     expect(names(`import type { A } from "@/components/types";`)).toEqual([]);
     expect(names(`import type { A } from "@/api/generated/bff";`)).toEqual([]);
+    expect(names(`import type { A } from "src/api/generated/bff.js";`)).toEqual([]);
+    expect(names(`import type { A } from "src/api/types.d";`)).toEqual([]);
     expect(names(`// import type { A } from "@/api/types";\nconst s = 'from "@/api/types"';`)).toEqual([]);
   });
 

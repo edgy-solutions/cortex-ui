@@ -42,16 +42,28 @@ function main() {
     process.exit(1);
   }
   const head = JSON.parse(fs.readFileSync(COUNT_FILE, "utf8"));
-  execFileSync("git", ["fetch", "--no-tags", "--depth=1", "origin", baseSha], { stdio: "ignore" });
-  let baseText;
-  try {
-    baseText = execFileSync("git", ["show", `${baseSha}:${COUNT_FILE}`], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
-  } catch {
+  const git = (args) => execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  const gitOk = (args) => { try { git(args); return true; } catch { return false; } };
+  // Fetch only when the base is not already here (a local run, or a checkout that has it).
+  if (!gitOk(["cat-file", "-e", `${baseSha}^{commit}`])) {
+    try { git(["fetch", "--no-tags", "--depth=1", "origin", baseSha]); } catch (e) {
+      console.error(`✗ hand-types ratchet: could not fetch base ${baseSha.slice(0, 8)}: ${String(e.stderr ?? e.message).trim()}`);
+      process.exit(1);
+    }
+  }
+  // Only ONE thing may read as "the base has no count": the base COMMIT is present and its TREE has no
+  // such path. Any other failure (a missing commit, an unreadable object) fails loudly, so it can never
+  // pass as the change that introduces the count (gov on #79, 2026-12-18).
+  if (!gitOk(["cat-file", "-e", `${baseSha}^{commit}`])) {
+    console.error(`✗ hand-types ratchet: base commit ${baseSha.slice(0, 8)} is not in this checkout; cannot tell whether the count went up.`);
+    process.exit(1);
+  }
+  if (!gitOk(["cat-file", "-e", `${baseSha}:${COUNT_FILE}`])) {
     // The one legitimate absence: the change that introduces the count. Anything after it has a base.
     console.log(`hand-types ratchet: ${COUNT_FILE} is absent at base ${baseSha.slice(0, 8)}; this change introduces it at ${head.total}.`);
     return;
   }
-  const base = JSON.parse(baseText);
+  const base = JSON.parse(git(["show", `${baseSha}:${COUNT_FILE}`]));
   const problems = compare(base, head);
   console.log(`hand-types ratchet: base ${baseSha.slice(0, 8)} ${base.total} -> HEAD ${head.total}`);
   if (problems.length) {
