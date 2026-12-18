@@ -1258,6 +1258,56 @@ export async function fetchExampleQuestions(cell?: SendCell): Promise<ExamplesRe
   }
 }
 
+// ── Canvas settings (PROPOSED, NOT BUILT — #666 17.8.1) ──
+/**
+ * The canvas settings routes as #666 17.8.1 proposes them. NOT served at invincible-agent origin/master 80265a59
+ * (2026-12-15): that serves only `GET`/`PUT /me/canvases`. The read's path is 17.8.1's; the change's path is NOT
+ * named there, and `POST` on the same resource is cortex's proposal, put to Lane 1. Not in the BFF snapshot, so
+ * NOT_TRANSPORT in the request seal; the path is spelled once, here. The shared `api` instance, so the bearer,
+ * the sign-in gate and the 403 report apply as on every other route.
+ *
+ * Both return the status and the body AS SERVED; `src/lib/canvasTransport.ts` reads them. A reply with a status
+ * (2xx, 409, any refusal) is returned; anything with no response (a network failure, the sign-in gate) throws.
+ */
+export interface CanvasSettingsRaw {
+  status: number;
+  data: unknown;
+}
+
+/** The body a change sends (17.8.1 item 2): the canvas, the version it was read at, ONE setting. It names no cards. */
+export interface CanvasSettingChangeBody {
+  canvas_id: string;
+  setting_version: number;
+  setting: { referent: string; kind: string; value: string };
+}
+
+const canvasSettingsPath = (canvasId: string) => `/me/canvases/${encodeURIComponent(canvasId)}/settings`;
+
+function canvasSettingsRawOf(e: unknown): CanvasSettingsRaw {
+  if (axios.isAxiosError(e) && e.response) return { status: e.response.status, data: e.response.data };
+  throw e;
+}
+
+/** `GET /me/canvases/{canvas_id}/settings` -> body B, as served. */
+export async function readCanvasSettings(canvasId: string, signal: AbortSignal): Promise<CanvasSettingsRaw> {
+  try {
+    const r = await api.get<unknown>(canvasSettingsPath(canvasId), { signal });
+    return { status: r.status, data: r.data };
+  } catch (e) {
+    return canvasSettingsRawOf(e);
+  }
+}
+
+/** `POST /me/canvases/{canvas_id}/settings` (path proposed by cortex) -> 200 body B, or 409 `setting_version_stale`. */
+export async function changeCanvasSetting(body: CanvasSettingChangeBody, signal: AbortSignal): Promise<CanvasSettingsRaw> {
+  try {
+    const r = await api.post<unknown>(canvasSettingsPath(body.canvas_id), body, { signal });
+    return { status: r.status, data: r.data };
+  } catch (e) {
+    return canvasSettingsRawOf(e);
+  }
+}
+
 // ── Canvas export (THE REAL WIRE — invincible-agent origin/master, 3f27c7cb) ──
 /**
  * `POST /export/package` and friends, against the gateway routes as they actually shipped

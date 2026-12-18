@@ -1,8 +1,11 @@
 /**
- * The injected transport under the canvas settings bar (`canvasSettings` flag). Default `null` =
- * not wired. The routes read here are PROPOSED names (17.8.1, IA sessions packet sha8 e37debc9,
- * confirmed by the architect 2026-12-05) and are NOT in the committed OpenAPI snapshot, so
- * `src/api/client.ts` carries no call for them. The real implementation is a later commit.
+ * The injected transport under the canvas settings bar (`canvasSettings` flag). Default
+ * `LIVE_CANVAS_TRANSPORT`: the real calls in `src/api/client.ts` (`readCanvasSettings`,
+ * `changeCanvasSetting`). The routes are PROPOSED names (17.8.1, IA sessions packet sha8 e37debc9,
+ * confirmed by the architect 2026-12-05), NOT served at invincible-agent origin/master 80265a59 and NOT in
+ * the committed OpenAPI snapshot; the change's path is cortex's proposal (17.8.1 names none). The flag stays
+ * off until the producer serves them; with it on and no route, the read is refused and the bar draws nothing.
+ * The live wiring is sealed by `src/lib/canvasTransport.live.test.tsx`, which sets no transport.
  *
  * The SERVER matches settings to cards; cortex sends one setting and its value and draws what is served.
  *
@@ -20,6 +23,7 @@
  * `trace_id` stay per card. There is no per-card `applied_as`/`landed_on`: read `cases[]` only.
  * Lane 1, 2026-12-06 (answer to packet 1046ba9a).
  */
+import { changeCanvasSetting, readCanvasSettings } from "@/api/client";
 
 export interface OfferedValue {
   value: string;
@@ -85,7 +89,34 @@ export interface CanvasTransport {
   change(req: CanvasChangeRequest, signal: AbortSignal): Promise<CanvasReply>;
 }
 
-let current: CanvasTransport | null = null;
+/**
+ * The real transport. The read draws what reads as body B; anything else, a refusal included, is `null` (nothing
+ * to draw). The change reads the reply by shape (`readCanvasReply`); a call with no response at all is `failed` with its message.
+ * The calls are wrapped lazily so a test that mocks the client sees its mock.
+ */
+export const LIVE_CANVAS_TRANSPORT: CanvasTransport = {
+  read: async (canvasId, signal) => {
+    const r = await readCanvasSettings(canvasId, signal);
+    return readCanvasState(r.data);
+  },
+  change: async (req, signal) => {
+    try {
+      const r = await changeCanvasSetting(
+        {
+          canvas_id: req.canvasId,
+          setting_version: req.settingVersion,
+          setting: { referent: req.setting.referent, kind: req.setting.kind, value: req.setting.value },
+        },
+        signal,
+      );
+      return readCanvasReply(r.data, r.status);
+    } catch (e) {
+      return { kind: "failed", message: e instanceof Error && e.message ? e.message : "The change failed." };
+    }
+  },
+};
+
+let current: CanvasTransport | null = LIVE_CANVAS_TRANSPORT;
 
 export function setCanvasTransport(t: CanvasTransport | null): void {
   current = t;
