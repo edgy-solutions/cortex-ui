@@ -191,6 +191,8 @@ const SEEDS: Record<string, Record<string, unknown>> = {
       shape: "s", unit: "u", example_ask: "e", group_label: "g",
     },
   },
+  // Same gate as the measures list: composed must be true or no example row is read.
+  "GET /example_questions": { composed: true },
   "GET /ingest/{ingest_id}/extraction": { "rows.[].mpn": "ABC-1", "rows.[].row_index": 0, "rows.[].part_index": 0 },
 };
 
@@ -318,6 +320,7 @@ const CALLS: Record<string, () => Promise<unknown>> = {
   correctIngestLeaf: () => client.correctIngestLeaf("i-1", "pcn"),
   fetchIngestExportProfiles: () => client.fetchIngestExportProfiles(),
   fetchAskableMeasures: () => client.fetchAskableMeasures(),
+  fetchExampleQuestions: () => client.fetchExampleQuestions(),
 };
 
 const settle = () => rtlAct(async () => { await new Promise((r) => setTimeout(r, 30)); });
@@ -410,6 +413,13 @@ const READERS: Record<string, Reader[]> = {
       for (const g of groupRows(r.rows)) for (const row of g.rows) matchesSearch(row, "x");
     },
   ],
+  // The client function reads the body through readExampleQuestions (recorded); the panel then draws each row.
+  fetchExampleQuestions: [
+    function examplePanelUsesRows(r) {
+      if (r?.kind !== "ready") throw new Error("expected a ready read");
+      return r.rows.map((row: { question: string; verb: string; engine: string | null }) => `${row.question}/${row.verb}/${row.engine}`);
+    },
+  ],
   fetchIngestExportProfiles: [function profileLabelsOf(ps) { return ps.map((p: any) => `${p.name}/${p.format}/${p.granularity}/${profileLabel(p)}`); }],
 };
 
@@ -445,6 +455,7 @@ const READ_FLOOR: Record<string, number> = {
   correctIngestLeaf: 3,
   fetchIngestExportProfiles: 1,
   fetchAskableMeasures: 16,
+  fetchExampleQuestions: 11,
 };
 
 // ── run everything once, so the test names can carry the counts ────────────

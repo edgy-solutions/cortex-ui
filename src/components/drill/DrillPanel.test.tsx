@@ -235,6 +235,8 @@ describe("one mount, one transport", () => {
     const naming = [...sourceOf].filter(([, src]) => /drillRows|fin_drill_rows|drill_rows|components\/drill/i.test(src)).map(([f]) => f);
     expect(naming.sort()).toEqual([
       "api/client.ts",
+      // Generated from the BFF snapshot (npm run gen:api): types only, it declares the drill route and calls nothing.
+      "api/generated/bff.ts",
       "components/drill/DrillPanel.tsx",
       "components/drill/DrillRows.tsx",
       "components/registry/SemanticInterpreter.tsx",

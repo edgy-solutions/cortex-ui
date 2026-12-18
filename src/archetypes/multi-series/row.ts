@@ -11,9 +11,21 @@
  * `valid_as_of`/`state_version` are in neither this row nor `reads`: the producer carries that
  * pair "for every archetype" outside any per-archetype tuple, so the dispatch passes them
  * explicitly (same as CONTRIBUTION_RANKING).
+ *
+ * `limits` and `drill_unavailable` were appended upstream (ac41de18, 2026-12-01) and are mirrored with the
+ * 0.4.103 pin: declared, not yet read.
  */
 export const MULTI_SERIES_ROW = {
   archetype: "MULTI_SERIES",
   payload_key: "rows",
-  passthrough: ["series", "reference", "verdict", "value_label", "scope_label", "data_provenance"],
+  passthrough: [
+    "series",
+    "reference",
+    "verdict",
+    "value_label",
+    "scope_label",
+    "data_provenance",
+    "limits",
+    "drill_unavailable",
+  ],
 } as const;
