@@ -1,4 +1,4 @@
-import type { Entitlements } from "@/api/types";
+import type { Entitlements } from "@/api/generated/bff";
 
 /**
  * The `on_behalf_of` a drop (upload or origin dispute) sends for the caller themself.

@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { dropIdentity } from "./dropIdentity";
-import type { Entitlements } from "@/api/types";
+import type { Entitlements } from "@/api/generated/bff";
 
 const ENT = (extra: Record<string, unknown>): Entitlements =>
   ({ user_id: "sub-1", email: "a@example.com", cells: [], default: null, source: "topaz", ...extra }) as unknown as Entitlements; // authz_id deliberately absent in some rows (older BFF)

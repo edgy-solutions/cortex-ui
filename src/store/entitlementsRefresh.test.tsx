@@ -27,7 +27,7 @@ import { useEntitlementsSync } from "@/hooks/useEntitlementsSync";
 import { useCanExportSelection } from "@/lib/useCanExportSelection";
 import { reportForbidden } from "@/api/forbidden";
 import { ReviewExportAs } from "@/components/ApprovalTask/ReviewExportAs";
-import type { Entitlements } from "@/api/types";
+import type { Entitlements } from "@/api/generated/bff";
 
 const CAP = "ingest:exportBatch";
 const matrix = (over: Record<string, unknown> = {}, caps: string[] = [CAP]) =>
