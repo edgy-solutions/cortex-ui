@@ -1,12 +1,9 @@
 {
   "about": "Uses of the hand-written src/api/types.ts, one per (file, imported name). May only go down: handTypes.ratchet.test.ts holds the tree to it exactly, scripts/check-hand-types-ratchet.mjs holds it against the base in CI. Architect 2026-12-17, via Chris.",
-  "total": 144,
+  "total": 141,
   "byName": {
     "AnsweredWith": 2,
     "Artifact": 86,
-    "DashboardUI": 1,
-    "DecisionSubgraphRequest": 1,
-    "DigitalTwinUI": 1,
     "GraphTraceNode": 7,
     "InterviewRequest": 2,
     "PIPELINE_STAGES": 4,
