@@ -25,14 +25,14 @@ import type {
   AnomalyNode
 } from '@platform/iagent-contracts';
 
+// DashboardUI and DigitalTwinUI are imported above for this file's own unions, and no longer re-exported:
+// a caller imports them from @platform/iagent-contracts, which is where they are generated.
 export type {
-  DashboardUI,
   TopologyUI,
   HazardUI,
   MetricUI,
   DocumentUI,
   ChartUI,
-  DigitalTwinUI,
   UIEntity,
   UIRelation,
   AnomalyNode
@@ -309,18 +309,6 @@ export interface GraphTraceNode {
   score?: number;
 }
 
-/**
- * Decision-subgraph MAP — the base layer (POST /decision_subgraph). A
- * BOUNDED live Neo4j read of the decision's neighborhood, diffed on the
- * frontend against the captured decision. `available=false` is the
- * COULDN'T-CHECK state (live read failed) — the map must render
- * "captured-only, cannot verify what changed", never an empty-looking map.
- */
-export interface DecisionSubgraphRequest {
-  class_uris: string[];
-  verb_iris?: string[];
-  subject_uri?: string;
-}
 
 
 /** Parsed stream event types — Option A clean cut (2026-06-22).
