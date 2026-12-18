@@ -299,8 +299,9 @@ export interface GraphTraceNode {
   uri: string;
   label: string;
   role: "resolved_subject" | "ancestor_class" | "verb_target" | "output_class" | "alternate_verb";
-  /** Number of subClassOf hops from the resolved subject. 0 = subject itself. */
-  hops?: number;
+  /** Number of subClassOf hops from the resolved subject. 0 = subject itself. null = no distance:
+   *  a universal referent is not on the subject's class chain. Never read null as 0. */
+  hops?: number | null;
   /** Verb name if this node is reached via a verb edge (not subClassOf). */
   via_verb?: string;
   /** Per-alternate semantic score (Weaviate hybrid query→verb match), on
