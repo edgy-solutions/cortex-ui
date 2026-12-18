@@ -14,6 +14,10 @@
  *
  * `data_provenance` was added as the LAST element of the tuple by producer #528 (80dcbbae), 2026-11-23
  * (tuple as of ba70c92a); it is passed through and drawn verbatim (`ServedProvenance`).
+ *
+ * `lowest_eac`, `highest_eac` and `verdict` left the producer's tuple in 87282ab2 (2026-12-11, the
+ * architect's ruling: the EAC pair is gone, and `verdict` no longer reaches this card). The card
+ * never read any of the three; they leave this declaration with the 0.4.103 pin.
  */
 export const COMPETING_MEASURES_ROW = {
   archetype: "COMPETING_MEASURES",
@@ -24,12 +28,9 @@ export const COMPETING_MEASURES_ROW = {
     "lowest_value",
     "highest_value",
     "reference_value",
-    "lowest_eac",
-    "highest_eac",
     "methods_compared",
     "methods_answered",
     "all_methods_answered",
-    "verdict",
     "value_unit",
     "value_label",
     "scope_label",
