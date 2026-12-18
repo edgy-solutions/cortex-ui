@@ -6,7 +6,7 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { render, cleanup, fireEvent } from "@testing-library/react";
 import { PersonaPicker } from "./PersonaPicker";
 import { usePersonaStore } from "@/store/usePersonaStore";
-import type { Entitlements } from "@/api/types";
+import type { Entitlements } from "@/api/generated/bff";
 
 type Cell = { persona: string | null; domain: string | null };
 const ent = (cells: Cell[]) =>

@@ -40,11 +40,10 @@ import {
 import {
   type StreamEvent,
   type InterviewRequest,
-  type Entitlements,
   type DecisionSubgraphRequest,
 } from "./types";
 import type { Operations as BffOperations } from "./generated/bff";
-import type { HeaderEdit_field, HumanTaskActRequest_reason_code } from "./generated/bff";
+import type { Entitlements, HeaderEdit_field, HumanTaskActRequest_reason_code } from "./generated/bff";
 import type { Operations as V1Operations } from "./generated/ingestV1";
 import { QUEUE_READ_TIMEOUT_MS } from "@/lib/queueReadBound";
 
