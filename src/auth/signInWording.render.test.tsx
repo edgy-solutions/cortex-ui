@@ -161,12 +161,15 @@ describe("InlineFigures and FiguresSlideIn (shared status line)", () => {
       expect(line(r)!.textContent).toBe(AUTHZ_FIG);
       expect(line(r)!.hasAttribute("data-signin")).toBe(false);
     });
-    it(`${name}: a 502 keeps 'Could not load figures: 502 Bad Gateway'`, async () => {
-      c.fetchDataModuleFigures.mockRejectedValue(new HttpStatusError(502, "Bad Gateway"));
-      const r = mount();
-      await waitFor(() => expect(line(r)).not.toBeNull());
-      expect(line(r)!.textContent).toBe("Could not load figures: 502 Bad Gateway");
-    });
+    // Both sides of 503: a 502 below it and a 504 above it keep their line (a `>= 503` would word a 504 as authz).
+    for (const [s, text] of [[502, "Bad Gateway"], [504, "Gateway Timeout"]] as const) {
+      it(`${name}: a ${s} keeps 'Could not load figures: ${s} ${text}'`, async () => {
+        c.fetchDataModuleFigures.mockRejectedValue(new HttpStatusError(s, text));
+        const r = mount();
+        await waitFor(() => expect(line(r)).not.toBeNull());
+        expect(line(r)!.textContent).toBe(`Could not load figures: ${s} ${text}`);
+      });
+    }
     it(`${name}: the status is read from the number: a bare Error('503 Service Unavailable') keeps its line`, async () => {
       c.fetchDataModuleFigures.mockRejectedValue(new Error("503 Service Unavailable"));
       const r = mount();
@@ -214,8 +217,9 @@ describe("NodeInspector", () => {
     expect(text).not.toContain("Failed to connect to backend");
     expect(text).not.toContain(NOT_READABLE);
   });
-  it("a 502 or 500 keeps 'Failed to connect to backend', with its status in details", async () => {
-    for (const s of [502, 500, 403]) {
+  it("a 502, 504, 500, 403 or 405 keeps 'Failed to connect to backend', with its status in details", async () => {
+    // Both sides of each worded status: 403/405 around 404, 502/504 around 503 (a `>=` or a 4xx range survives otherwise).
+    for (const s of [502, 504, 500, 403, 405]) {
       cleanup();
       const text = await open(new HttpStatusError(s, "X"));
       expect(text).toContain("Failed to connect to backend");
