@@ -190,6 +190,15 @@ describe("NodeInspector", () => {
       expect(text).not.toContain(AUTHZ);
     }
   });
+  it("a worded 404 or 503 is the sentence alone: no details key, so the pane shows nothing beyond it", async () => {
+    for (const [s, line] of [[404, NOT_READABLE], [503, AUTHZ]] as const) {
+      cleanup();
+      const text = await open(new HttpStatusError(s, "X"));
+      expect(text).toContain(`"error": "${line}"`);
+      expect(text).not.toContain("details");
+      expect(text).not.toContain(`${s} X`);
+    }
+  });
   it("the status is read from the number, not the message: a bare Error('404 Not Found') is not worded", async () => {
     expect(await open(new Error("404 Not Found"))).toContain("Failed to connect to backend");
   });
