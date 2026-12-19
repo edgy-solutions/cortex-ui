@@ -1,4 +1,9 @@
 import { AUTHZ_UNAVAILABLE_LINE, httpStatusOf, signInLine } from "@/auth/authGate";
+import { useEffect, useState } from 'react';
+import { X, Database } from 'lucide-react';
+import { useAuth } from 'react-oidc-context';
+import { fetchGraphNode } from '@/api/client';
+import { useCanvasStore } from '../../store/useCanvasStore';
 
 /** A 404 is a node that is missing OR withheld; one sentence for both, so the pane never tells them apart. */
 const NODE_UNREADABLE_LINE = "No such node, or you may not read it";
@@ -12,11 +17,6 @@ function nodeFailureLine(err: unknown): string | null {
   if (status === 503) return AUTHZ_UNAVAILABLE_LINE;
   return null;
 }
-import { useEffect, useState } from 'react';
-import { X, Database } from 'lucide-react';
-import { useAuth } from 'react-oidc-context';
-import { fetchGraphNode } from '@/api/client';
-import { useCanvasStore } from '../../store/useCanvasStore';
 
 // The fetch goes through the client module (request()): the backend URL comes from RUNTIME config and the
 // OIDC bearer rides the axios interceptor. Both faults the old raw fetch had (a build-time URL, no
