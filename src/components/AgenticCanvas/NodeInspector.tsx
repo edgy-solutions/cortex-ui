@@ -1,4 +1,17 @@
-import { signInLine } from "@/auth/authGate";
+import { AUTHZ_UNAVAILABLE_LINE, httpStatusOf, signInLine } from "@/auth/authGate";
+
+/** A 404 is a node that is missing OR withheld; one sentence for both, so the pane never tells them apart. */
+const NODE_UNREADABLE_LINE = "No such node, or you may not read it";
+
+/** The line for a failed node read, or null for "Failed to connect to backend": 401 sign-in, 404 unreadable, 503 authz. */
+function nodeFailureLine(err: unknown): string | null {
+  const signIn = signInLine(err);
+  if (signIn !== null) return signIn;
+  const status = httpStatusOf(err);
+  if (status === 404) return NODE_UNREADABLE_LINE;
+  if (status === 503) return AUTHZ_UNAVAILABLE_LINE;
+  return null;
+}
 import { useEffect, useState } from 'react';
 import { X, Database } from 'lucide-react';
 import { useAuth } from 'react-oidc-context';
@@ -40,8 +53,8 @@ export const NodeInspector = () => {
       .catch((err) => {
         if (isMounted) {
           console.error("Failed to fetch graph node:", err);
-          const signIn = signInLine(err);
-          setNodeData(signIn !== null ? { error: signIn } : { error: "Failed to connect to backend", details: String(err) });
+          const line = nodeFailureLine(err);
+          setNodeData(line !== null ? { error: line } : { error: "Failed to connect to backend", details: String(err) });
           setIsLoading(false);
         }
       });
