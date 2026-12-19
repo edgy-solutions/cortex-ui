@@ -6,6 +6,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, cleanup, fireEvent, waitFor, renderHook, act } from "@testing-library/react";
 import { SignInRequiredError } from "./authGate";
+import { HttpStatusError } from "@/api/client";
 
 const SENTENCE = "Your sign-in expired — signing you in again.";
 const signIn = () => new SignInRequiredError(401);
@@ -163,6 +164,43 @@ describe("NodeInspector", () => {
   });
   it("any other failure keeps 'Failed to connect to backend'", async () => {
     expect(await open(new Error("boom"))).toContain("Failed to connect to backend");
+  });
+  // saf #851: a withheld node and a missing one are both 404, and the pane says one sentence for both.
+  const NOT_READABLE = "No such node, or you may not read it";
+  const AUTHZ = "Authorization is unavailable; try again";
+  it("a 404 (missing or withheld) reads 'No such node, or you may not read it'", async () => {
+    const text = await open(new HttpStatusError(404, "Not Found"));
+    expect(text).toContain(NOT_READABLE);
+    expect(text).not.toContain("Failed to connect to backend");
+    expect(text).not.toContain(AUTHZ);
+  });
+  it("a 503 (permission service down) reads 'Authorization is unavailable; try again'", async () => {
+    const text = await open(new HttpStatusError(503, "Service Unavailable"));
+    expect(text).toContain(AUTHZ);
+    expect(text).not.toContain("Failed to connect to backend");
+    expect(text).not.toContain(NOT_READABLE);
+  });
+  it("a 502 or 500 keeps 'Failed to connect to backend', with its status in details", async () => {
+    for (const s of [502, 500, 403]) {
+      cleanup();
+      const text = await open(new HttpStatusError(s, "X"));
+      expect(text).toContain("Failed to connect to backend");
+      expect(text).toContain(`${s} X`);
+      expect(text).not.toContain(NOT_READABLE);
+      expect(text).not.toContain(AUTHZ);
+    }
+  });
+  it("a worded 404 or 503 is the sentence alone: no details key, so the pane shows nothing beyond it", async () => {
+    for (const [s, line] of [[404, NOT_READABLE], [503, AUTHZ]] as const) {
+      cleanup();
+      const text = await open(new HttpStatusError(s, "X"));
+      expect(text).toContain(`"error": "${line}"`);
+      expect(text).not.toContain("details");
+      expect(text).not.toContain(`${s} X`);
+    }
+  });
+  it("the status is read from the number, not the message: a bare Error('404 Not Found') is not worded", async () => {
+    expect(await open(new Error("404 Not Found"))).toContain("Failed to connect to backend");
   });
 });
 
