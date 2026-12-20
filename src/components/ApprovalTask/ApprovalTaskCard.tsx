@@ -1,6 +1,6 @@
 import { SIGN_IN_LINE } from "@/auth/authGate";
 import { CheckCircle2, XCircle, ClipboardCheck } from "lucide-react";
-import type { TaskState } from "@/api/types";
+import type { HumanTask as WireHumanTask } from "@/api/generated/bff";
 import { formatRequestedBy } from "@/lib/requestedBy";
 import { taskStateWord, verbLabel } from "@/lib/taskDeclaration";
 import { documentReviewIngestId } from "@/lib/documents";
@@ -74,7 +74,7 @@ export interface ApprovalTaskPayload {
    * fifteen states, so a task arriving `acknowledged` type-errored here and was fine in
    * `TaskRef` — one fact, two declarations, and the narrow one governing this surface.
    */
-  task_state?: TaskState;
+  task_state?: WireHumanTask["status"];
   /** The decision that settled it, when this page holds one (`HumanTask.decision`). */
   decision?: string;
   title: string;

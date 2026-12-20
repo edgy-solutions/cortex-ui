@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { taskStateWord } from "@/lib/taskDeclaration";
-import type { TaskState } from "@/api/types";
+import type { HumanTask as WireHumanTask } from "@/api/generated/bff";
 import { AlertTriangle, CheckCircle2, RotateCw } from "lucide-react";
 import { toast } from "sonner";
 import { FederatedImage } from "@/components/mesh/FederatedImage";
@@ -44,7 +44,7 @@ export interface TriageTaskPayload {
    * compared, and each governed its own surface. Found by the drift guard in
    * `src/api/taskState.test.ts`, not by reading — which is the point of having it.
    */
-  task_state?: TaskState;
+  task_state?: WireHumanTask["status"];
   /** The decision that settled it, when this page holds one (`HumanTask.decision`). */
   decision?: string;
   title: string;

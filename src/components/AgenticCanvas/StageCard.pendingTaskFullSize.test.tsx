@@ -15,7 +15,7 @@
  */
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, cleanup } from "@testing-library/react";
-import type { TaskState } from "@/api/types";
+import type { HumanTask as WireHumanTask } from "@/api/generated/bff";
 import type { HumanTask } from "@/store/useHumanTaskStore";
 import { taskToArtifact } from "@/lib/taskArtifact";
 
@@ -27,7 +27,7 @@ import { StageCard } from "./StageCard";
 vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} unobserve() {} });
 afterEach(cleanup);
 
-const task = (status: TaskState): HumanTask => ({
+const task = (status: WireHumanTask["status"]): HumanTask => ({
   id: `row-${status}`,
   taskId: `t-${status}`,
   workflowId: "wf-w1",
@@ -42,7 +42,7 @@ const task = (status: TaskState): HumanTask => ({
   createdAt: Date.now() - 3_600_000,
 });
 
-const mount = (status: TaskState) => {
+const mount = (status: WireHumanTask["status"]) => {
   render(
     <StageCard artifact={taskToArtifact(task(status))} focused={false} open onClick={() => {}} onDoubleClick={() => {}} style={{}} />,
   );
@@ -69,7 +69,9 @@ describe("pending task cards are full size; decided ones shrink", () => {
     expect(cls.filter((c) => /^(p|py|pb)-/.test(c))).toEqual([]);
   });
 
-  for (const s of ["approved", "rejected", "acknowledged"] as TaskState[]) {
+  // Any status but `pending` is decided: the two the producer writes without a person, and verbs on and off the
+  // old hand-held list (Lane 1, 2026-12-20: a decided status is the declared verb itself).
+  for (const s of ["approved", "rejected", "acknowledged", "superseded", "timed_out", "replace_after_resupply"]) {
     it(`a decided (${s}) task goes back to the FitBox preview`, () => {
       mount(s);
       const fit = document.querySelector("[data-fitbox]");

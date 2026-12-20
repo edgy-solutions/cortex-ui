@@ -1,59 +1,54 @@
 /**
- * ONE FACT, ONE DECLARATION — and the nine states nobody could receive.
+ * A TASK'S STATE IS THE WIRE'S `HumanTask.status`, DECLARED ONCE, AND ONLY `pending` IS BRANCHED ON.
  *
- * `task_state` was declared TWICE: six values in `TaskRef` and four inside
- * `ApprovalTaskPayload`. A task arriving `acknowledged` was therefore a type error at one
- * consumer and perfectly fine at the other, with the NARROWER copy silently governing whichever
- * surface imported it. That is the same shape as the join guard written this morning — two
- * declarations of one fact, each happy alone, drifting because nothing compares them.
+ * History. `task_state` was once declared twice (six values in `TaskRef`, four in `ApprovalTaskPayload`), and
+ * this seal made it one union of fifteen, measured against the composed declaration. That union was still a
+ * list cortex held of verbs the DECLARATIONS own ("config names the case"), and it missed two values the
+ * producer really writes. The store kept a third, narrower union of six.
  *
- * Both were also INCOMPLETE. The composed declaration (seed plus the in-repo sample overlay)
- * carries fifteen states across six species; cortex knew six of them.
+ * The contract, from Lane 1 (2026-12-20, read from `human_tasks.py`): the producer writes `status` four ways
+ * only. `pending` when a task opens; `superseded` and `timed_out`, which no person decides; or the decision
+ * verb itself, which must be one the task's declaration `accepts`. `resolve_task` refuses the three fixed
+ * values as decisions, so they never collide with a verb. So the type is the generated `string`, and the one
+ * literal anything may compare against is `pending`.
  *
- * ⛔ THE RENDERER IS NOW AHEAD OF THE PRODUCER. The producer half landed at `ad29f5c` and is not
- * rolled, so nine of these cannot arrive yet. Safe direction — and their absence in the sandbox
- * is NOT evidence the values are wrong, the same note the `no_outcome` branch carries.
- *
- * ── FIXTURE PROVENANCE ────────────────────────────────────────────────────────────────────
- *
- * The fifteen are invincible-agent-65's measurement against the composed declaration, not my own
- * read and not a summary: `redrafted` and `withdrawn` were ABSENT from the list relayed earlier
- * and present in the measurement. So this list inherits their read — acceptable for a renderer,
- * and the reason it is written down rather than assumed.
+ * What this seal holds:
+ *   1. every declaration of a task's state IS the wire type (compile time, under tsc: a re-narrowed union
+ *      fails `Equal`, whatever its spelling);
+ *   2. no `task_state` field is typed with an inline literal union (the old drift, by text, with controls);
+ *   3. every literal a `task_state` is compared against is `pending` (a census, with controls).
  */
 import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
-import type { TaskState } from "./types";
+import type { HumanTask as WireHumanTask } from "./generated/bff";
+import type { TaskRef } from "./types";
+import type { HumanTask as StoreHumanTask } from "@/store/useHumanTaskStore";
+import type { ApprovalTaskPayload } from "@/components/ApprovalTask/ApprovalTaskCard";
+import type { TriageTaskPayload } from "@/components/TriageTask/TriageTaskCard";
 
-/** The measured union, as a value, so the compiler checks it against the type. */
-const ALL_STATES: TaskState[] = [
-  "pending",
-  "approved",
-  "rejected",
-  "expired",
-  "acknowledged",
-  "redriven",
-  "accepted",
-  "concurred",
-  "not_concurred",
-  "returned_for_rework",
-  "linked",
-  "new_hazard",
-  "dismissed",
-  "redrafted",
-  "withdrawn",
-];
+type Wire = WireHumanTask["status"];
+/** Exact type equality: `string` vs a union of literals is NOT equal in either direction. */
+type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false;
 
-/**
- * A `task_state` FIELD typed with an inline literal union — i.e. a second declaration.
- *
- * Requires a `|` AFTER the first quoted literal, which is what separates a TYPE from a VALUE:
- * `task_state: "pending" as const` in a fixture is an assignment and must not match, or this
- * check fires on every fixture in the repo and gets deleted for crying wolf. That co-occurrence
- * trap has bitten this codebase five times.
- */
+// 1. Checked by tsc (`npm run build` and the gate run it over src, tests included). A union narrowed again in
+//    any of these four makes the right side `false` and the line a type error.
+const taskRefIsWire: Equal<TaskRef["task_state"], Wire> = true;
+const storeIsWire: Equal<StoreHumanTask["status"], Wire> = true;
+const approvalIsWire: Equal<NonNullable<ApprovalTaskPayload["task_state"]>, Wire> = true;
+const triageIsWire: Equal<NonNullable<TriageTaskPayload["task_state"]>, Wire> = true;
+// The control: the old store union is NOT equal to the wire type, so `Equal` can say false here.
+const oldStoreUnionIsNotWire: Equal<"pending" | "approved" | "rejected" | "acknowledged" | "redriven" | "expired", Wire> = false;
+
+/** A `task_state` FIELD typed with an inline literal union: a `|` AFTER the first quoted literal, which
+ *  separates a TYPE from a fixture's `task_state: "pending" as const`. */
 const INLINE_UNION = /task_state\??:\s*"[^"]*"\s*\|/;
+
+/** Every literal a `task_state` is compared against, `===`/`!==`/`==`/`!=`, either operand order. */
+const COMPARED = /task_state\s*[!=]==?\s*"([^"]*)"|"([^"]*)"\s*[!=]==?\s*[\w.?]*task_state\b/g;
+function comparedLiterals(text: string): string[] {
+  return [...text.matchAll(COMPARED)].map((m) => m[1] ?? m[2]);
+}
 
 function sourceFiles(dir: string, out: string[] = []): string[] {
   for (const e of readdirSync(dir)) {
@@ -63,49 +58,51 @@ function sourceFiles(dir: string, out: string[] = []): string[] {
   }
   return out;
 }
+const isTest = (f: string) => /\.test\.tsx?$/.test(f);
 
-describe("task_state is declared once, and completely", () => {
-  it("carries all fifteen measured states", () => {
-    // The compiler does the real work: a value outside `TaskState` fails to typecheck above.
-    // This asserts the COUNT, which the compiler cannot — a union missing a member still
-    // typechecks against a shorter list.
-    expect(new Set(ALL_STATES).size).toBe(15);
+describe("a task's state is the wire's status, declared once", () => {
+  it("every declaration is the generated type (the compile-time arms above held)", () => {
+    // The real check is tsc's. This arm keeps the constants used and says what they are.
+    expect([taskRefIsWire, storeIsWire, approvalIsWire, triageIsWire, oldStoreUnionIsNotWire]).toEqual([
+      true, true, true, true, false,
+    ]);
   });
 
-  it("includes the two that the relayed summary omitted", () => {
-    // Named individually because they are the evidence for preferring a measurement over a
-    // summary. If a future edit trims the union back to a remembered list, these go first.
-    expect(ALL_STATES).toContain("redrafted");
-    expect(ALL_STATES).toContain("withdrawn");
-  });
-
-  it("keeps `pending`, which the producer refuses to STORE but the queue reads as open", () => {
-    // Not a resolution — the producer will never send it as an outcome — but it is the state a
-    // task is in before it resolves, and every `=== "pending"` check in the UI depends on it.
-    // Dropping it as "not a terminal state" would break the open/resolved split entirely.
-    expect(ALL_STATES).toContain("pending");
-  });
-
-  it("is not redeclared anywhere else in the tree", () => {
-    // THE DRIFT GUARD. Both copies typechecked; nothing compared them, so the narrow one
-    // governed its own surface for as long as it existed.
+  it("no task_state field is typed with an inline union", () => {
     const offenders = sourceFiles("src")
-      // THIS FILE IS EXEMPT AND ONLY THIS FILE: its positive control below contains the pattern
-      // deliberately. Exempting all tests instead would let a fixture hide a real declaration,
-      // and exempting nothing makes the guard permanently red against itself.
+      // THIS FILE ONLY: its controls below contain the pattern on purpose.
       .filter((f) => !f.endsWith("taskState.test.ts"))
       .filter((f) => INLINE_UNION.test(readFileSync(f, "utf8")));
-    expect(offenders, "task_state redeclared as an inline union — reference TaskState instead").toEqual(
-      [],
-    );
+    expect(offenders, "task_state typed as an inline union: use the wire's HumanTask[\"status\"]").toEqual([]);
   });
 
-  it("and the guard above can actually fire — the positive control", () => {
-    // A scan that matches nothing proves nothing about the tree; it may simply be broken. This
-    // is the `\b`-became-a-backspace lesson: a seal that cannot fail is not a seal.
+  it("the inline-union guard can fire, and does not fire on a fixture", () => {
     expect(INLINE_UNION.test('  task_state?: "pending" | "approved";')).toBe(true);
-    // And it must NOT fire on a fixture assignment, or it gets deleted for crying wolf.
     expect(INLINE_UNION.test('  task_state: "pending" as const,')).toBe(false);
-    expect(INLINE_UNION.test("  task_state: TaskState;")).toBe(false);
+    expect(INLINE_UNION.test('  task_state: WireHumanTask["status"];')).toBe(false);
+  });
+});
+
+describe("only `pending` is branched on", () => {
+  it("every literal a task_state is compared against, outside tests, is `pending`", () => {
+    const found: string[] = [];
+    const wrong: string[] = [];
+    for (const f of sourceFiles("src").filter((x) => !isTest(x))) {
+      for (const lit of comparedLiterals(readFileSync(f, "utf8"))) {
+        found.push(lit);
+        if (lit !== "pending") wrong.push(`${f}: "${lit}"`);
+      }
+    }
+    // A census that finds nothing proves nothing: at 2026-12-20 there were eleven comparisons.
+    expect(found.length, "the census found no task_state comparison at all; is the pattern broken?").toBeGreaterThanOrEqual(11);
+    expect(wrong, "a task_state compared against a verb: the verbs are the declaration's, branch on `pending` only").toEqual([]);
+  });
+
+  it("the census sees both operand orders and every operator, and reads a verb as wrong", () => {
+    expect(comparedLiterals('if (task.task_state === "approved") x();')).toEqual(["approved"]);
+    expect(comparedLiterals('const s = task?.task_state !== "pending";')).toEqual(["pending"]);
+    expect(comparedLiterals('if ("withdrawn" == t.task_state) y();')).toEqual(["withdrawn"]);
+    expect(comparedLiterals('if (task.task_state != "pending") z();')).toEqual(["pending"]);
+    expect(comparedLiterals('const a = { task_state: "pending" };')).toEqual([]);
   });
 });
