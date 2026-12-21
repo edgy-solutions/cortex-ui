@@ -13,7 +13,7 @@
  * drops a decided one. No served read lists decided tasks; that is asked of Lane 1.
  */
 import { useEffect, useRef } from "react";
-import { useHumanTaskStore, type HumanTask } from "@/store/useHumanTaskStore";
+import { useHumanTaskStore } from "@/store/useHumanTaskStore";
 import { useCanvasStore } from "@/store/useCanvasStore";
 import { taskArchetype, taskToArtifact, TASK_ARTIFACT_PREFIX } from "@/lib/taskArtifact";
 import { useTaskKindStore } from "@/store/useTaskKindStore";
@@ -62,18 +62,17 @@ export function useTaskArtifactSync(): void {
   }, [currentId, byKind]);
 }
 
-const STATUS_WORDS: ReadonlySet<string> = new Set(["approved", "rejected", "acknowledged", "redriven", "expired"]);
-
 /**
  * Settle a task once a decision on it is accepted (`useTaskAct`, TriageTaskCard, GroupedReviewTable), or a
  * 409 says it was already settled. `decision` is the verb the server accepted, or on a 409 the settled row's
  * own `decision`. It is what the state word draws (`taskStateWord`), so the timeline, the HUD and a card
  * opened again say what was decided, not a word cortex picked.
  *
- * `status` only has to stop being `pending`: that is the one value anything branches on. It is the decision
- * itself where the decision is one of the store's statuses (a triage task now settles `acknowledged` or
- * `redriven`, not `approved`). A declared verb outside that list (a maintenance disposition's
- * `replace_after_resupply`) keeps `approved` as the closed marker, and is not drawn while `decision` is held.
+ * `status` only has to stop being `pending`: that is the one value anything branches on. It is the decision verb
+ * itself, which is what the producer stores ("THE DECISION IS THE STATUS"; Lane 1, 2026-12-20). This used to keep
+ * `approved` for any verb outside a hand-held list of five, so a maintenance disposition's
+ * `replace_after_resupply` was stored as `approved`. Only with no verb held does `approved` stand in as the
+ * closed marker; a `pending` verb is refused by the producer and never reopens the row here.
  *
  * The row stays in the timeline for this page's life only; see the header.
  */
@@ -81,7 +80,7 @@ export function markTaskResolvedByTaskId(taskId: string, decision?: string): voi
   const store = useHumanTaskStore.getState();
   const task = store.tasks.find((t) => t.taskId === taskId);
   if (task && task.status === "pending") {
-    const status = decision !== undefined && STATUS_WORDS.has(decision) ? (decision as HumanTask["status"]) : "approved";
+    const status = decision && decision !== "pending" ? decision : "approved";
     store.upsertTask({ ...task, status, ...(decision ? { decision } : {}) });
   }
 }
