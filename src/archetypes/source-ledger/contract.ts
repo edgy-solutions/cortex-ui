@@ -170,3 +170,9 @@ export function validateSourceLedger(
   if (rows.length === 0) return { kind: "empty", reason: "the ledger has no rows" };
   return { kind: "ok", ledger: { rows, summary: str(comp.summary) } };
 }
+
+/**
+ * The envelope fields the dispatch hands the card beside its rows — all of `row.passthrough`
+ * (`summary`). `reads` in `index.ts`.
+ */
+export const SOURCE_LEDGER_ENVELOPE_FIELDS = ["summary"] as const;
