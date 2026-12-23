@@ -99,11 +99,12 @@ describe("seal 6 — an archetype with no declaration shows no raw section", () 
   /** Test-visible: quoted by the report. */
   const NO_DECLARATION_FOUND = [...found].filter((a) => declaredKeysOf(a) === null).sort();
 
-  it("the no_declaration archetypes in the captures are exactly these five", () => {
+  // SOURCE_LEDGER left this list when it became an ADR-0055 package (step 4): a package is a
+  // declaration, so it now draws a raw section. See source-ledger/rawSection.test.tsx.
+  it("the no_declaration archetypes in the captures are exactly these four", () => {
     expect(NO_DECLARATION_FOUND).toEqual([
       "APPROVAL_TASK",
       "INSTANCES_BY_PROPERTY",
-      "SOURCE_LEDGER",
       "TRIAGE_TASK",
       "WORKFLOW_OBSERVATION",
     ]);

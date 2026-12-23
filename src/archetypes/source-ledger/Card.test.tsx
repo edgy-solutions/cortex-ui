@@ -13,11 +13,16 @@
  */
 import { describe, it, expect, afterEach } from "vitest";
 import { render, cleanup, screen } from "@testing-library/react";
-import { SourceLedger } from "./SourceLedger";
-import { validateSourceLedger } from "./SourceLedger.contract";
-import { LEDGER_ABSENCES, LEDGER_FIXTURES, type RefusalClause } from "./fixtures/sourceLedger";
+import { SourceLedger as Card } from "./Card";
+import { validateSourceLedger } from "./contract";
+import { LEDGER_ABSENCES, LEDGER_FIXTURES, type RefusalClause } from "./fixtures";
 
 afterEach(cleanup);
+
+/** The packaged dispatch hands the card `{ rows, summary }`; these cases state a whole component, so this narrows it the way the dispatch does. */
+function SourceLedger({ component }: { component: Record<string, unknown> }) {
+  return <Card rows={component.rows} summary={component.summary} />;
+}
 
 /** Mirrors the producer's `reachable_for`. A `fail` graph cannot return a hole row. */
 const HOLE_ABSENCES = new Set<string>(["data-ledger-hole", "data-ledger-no-artifact"]);
