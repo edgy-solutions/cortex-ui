@@ -8,11 +8,11 @@
 
 There are two halves to adding an archetype.
 - **The backend half** has six sites: admission vocabulary, projector row, mesh class, binding row, producer case,
-  and exemption. It lives in invincible-agent: `docs/runbooks/adding-an-archetype.md`. Do that half's site 1
-  (`KNOWN_ARCHETYPES`) **before** cortex advertises the card, or the door refuses it, correctly.
-- **This page is the frontend half**: one directory under `src/archetypes/<id>/`, one dispatch case, and one row
-  mirror. Its form is set by ADR-0055 (`docs/adr/ADR-0055-…` in invincible-agent), which also holds the rulings
-  quoted here.
+  and exemption. It lives in the platform repository, in `docs/runbooks/adding-an-archetype.md`. Do that half's
+  site 1 (`KNOWN_ARCHETYPES`) **before** cortex advertises the card, or the door refuses it, correctly.
+- **This page is the frontend half**: one directory under `src/archetypes/<id>/`, plus the edits outside it that
+  step 5 lists. Its form is set by ADR-0055 (`docs/adr/ADR-0055-…` in the platform repository), which also holds
+  the rulings quoted here.
 
 **Is your card a package at all?** Only if it is a pure function of its payload (ADR-0055 §4). The interpreter
 hands a package's card `{[row.payload_key]: …, ...pick(component, reads)}` and nothing else. These sit **outside**
@@ -136,9 +136,33 @@ case "SOURCE_LEDGER": {
 }
 ```
 
-The case is data-driven, but **dispatch is not derived**. This edit and the row mirror in step 1 are the two edits
-a new package makes outside its own directory. ADR-0055 lists "a contributed package needs a maintainer edit
-outside its own directory" among its indicators of a mistake. Today that indicator reads two edits, not zero.
+The case is data-driven, but **dispatch is not derived**.
+
+**The edits outside the package.** These were counted on master `3d03944b`, where every one of the 13 packages is
+named in each of the first four files:
+
+| site | what you add | forced? |
+|---|---|---|
+| `src/components/registry/SemanticInterpreter.tsx` | the dispatch case above; the id in `isFullWidth` if the card wants the full row | no: a missing case falls to `default`, which draws the generic `StructuredFields` field list |
+| `src/lib/answerDisplay.ts` | the id in the `AnswerArchetype` union, in the `satisfies` list, and its label | **tsc**, once the id is in the union |
+| `src/lib/fallbackDisclosure.ts` | the id in `CLAIMS_AN_ANSWER` (`Record<AnswerArchetype, boolean>`): `true` for an answer, `false` for a request | **tsc** |
+| `src/components/NeuralStream/ArchetypeGlyph.tsx` | a glyph case, distinct from every other | **`ArchetypeGlyph.test.ts`**, once the id is in the union (the code's `default` would otherwise draw the unknown question mark) |
+| `src/components/registry/projectedTupleParity.test.ts` | the row mirror (step 1) | no |
+| `src/lib/rawFields.test.ts`, `src/archetypes/subjectConceptOmitted.test.tsx` | remove the id from the undeclared lists, if it was there (step 7) | the tests go red |
+
+That makes **four edits in source and one or two in tests**. Adding the id to the `AnswerArchetype` union forces
+the label, the fallback disclosure and the glyph, by `tsc` or by `ArchetypeGlyph.test.ts`.
+- Nothing forces the dispatch case or the union entry itself. Without the case, the live card draws as a generic
+  field list, and no test goes red.
+- WATERFALL's own commit (`7ec7b47`) lists the dispatch, label, glyph and fallback disclosure landing together.
+  Treat that as the minimum.
+
+**Do not add a `DERIVED_BINDINGS` row** in `src/registry/assembleCapabilities.ts`. 9 of the 13 packages have one,
+but those rows are a scheduled migration, and no new one is added. A package reaches the menu through
+`servedClass` (step 4).
+
+ADR-0055 lists "a contributed package needs a maintainer edit outside its own directory" among its indicators of a
+mistake. **Today that indicator reads four source edits, not zero.**
 
 `valid_as_of` and `state_version` travel on every component, never in a tuple. If your card shows them, pass them
 explicitly beside `pick(reads)`, as `MULTI_SERIES` does.
@@ -173,7 +197,8 @@ The projector puts `archetype`, `source_persona` and `subject_concept` on every 
 `state_version` when present. So:
 - **If the archetype had no declaration before** (no package, and no `CONTRACTS` row in
   `src/lib/archetypeContracts.ts`), it had no raw section. Packaging it **adds** one. That is a behaviour change:
-  flag it in the PR, and it merges on Chris's word. Step 4 was such a change.
+  flag it in the PR; it needs the owner's explicit word to merge, not only review and green CI. Step 4 was such a
+  change.
 - Two lists name undeclared archetypes, and your id leaves both:
   - `src/lib/rawFields.test.ts` seal 6;
   - `src/archetypes/subjectConceptOmitted.test.tsx`'s `undeclared` list.
@@ -213,7 +238,10 @@ A mutant that goes red for a different reason, or dies before asserting, has not
 
 - [ ] The backend half's `KNOWN_ARCHETYPES` row exists, or is landing first.
 - [ ] `row.ts` cites the producer sha, and the row is in the `projectedTupleParity` mirror list.
-- [ ] Dispatch case added. No menu constant; `servedClass` if the server serves a block.
+- [ ] Dispatch case added. No menu constant and no `DERIVED_BINDINGS` row; `servedClass` if the server serves a
+  block.
+- [ ] The id is in `AnswerArchetype` (`answerDisplay.ts`), with its label, its `CLAIMS_AN_ANSWER` entry
+  (`fallbackDisclosure.ts`) and its own glyph (`ArchetypeGlyph.tsx`).
 - [ ] Parity baseline rendered at the pre-move commit (for a move), or the first render (for a new card). Arrival
   arm present.
 - [ ] Removed from seal 6 and from `subjectConceptOmitted`'s list. `rawSection.test.tsx` written.
