@@ -307,7 +307,9 @@ describe("the unit project walks no whole tree", () => {
 });
 
 describe("walkFindings, one arm per rule", () => {
-  const refused: Array<[string, string, string]> = [
+  // The fourth column is the file name, for an arm that needs the .tsx parse (rev-a's G12). The rows marked
+  // G5, G7 and G12 here, and G6 and G10 in `accepted`, close rev-a's survivors on #75 at 1c8f9aad.
+  const refused: Array<[string, string, string, string?]> = [
     ["recursive option", `import { readdirSync } from "node:fs"; readdirSync("src", { recursive: true });`, "readdirSync with options"],
     ["withFileTypes", `import { readdirSync } from "fs"; readdirSync(d, { withFileTypes: true });`, "readdirSync with options"],
     ["spread arguments", `import { readdirSync } from "node:fs"; readdirSync(...a);`, "readdirSync with options"],
@@ -322,6 +324,18 @@ describe("walkFindings, one arm per rule", () => {
     ["require member", `(require("node:fs") as typeof import("node:fs")).readdirSync(d, { recursive: true });`, "readdirSync with options"],
     ["require binding", `const fs = require("fs"); fs.statSync(p);`, "fs member outside the safe set: statSync"],
     ["require destructured", `const { lstatSync } = require("node:fs");`, "fs member outside the safe set: lstatSync"],
+    // G7: a rest element binds the whole module, and nothing tracks `rest` after it.
+    ["require destructured with a rest element", `const { ...rest } = require("node:fs"); rest.opendirSync(d);`, "fs destructured in a form this guard cannot read"],
+    // G5: a re-export hands the module's members on unchecked.
+    ["fs re-exported", `export * from "node:fs";`, "fs re-exported"],
+    // G12: parsed as TS, the backtick in the JSX text opens a template literal that swallows the rest
+    // of the file, so `walk(fs)` is never seen. Only the .tsx parse finds it.
+    [
+      "a .tsx file: a backtick in JSX text does not hide a later use",
+      `import fs from "node:fs";\nconst B = () => <p>press the \` key</p>;\nwalk(fs);`,
+      "fs namespace used whole: fs",
+      "x.tsx",
+    ],
     ["dynamic import handed around", `walk(await import("node:fs"));`, "fs module used whole"],
     ["dynamic import member", `const { opendirSync } = await import("node:fs");`, "fs member outside the safe set: opendirSync"],
     ["dynamic import namespace", `const fs = await import("node:fs"); fs.readdirSync(d, { recursive: true });`, "readdirSync with options"],
@@ -343,9 +357,9 @@ describe("walkFindings, one arm per rule", () => {
       "recursive walker walk()",
     ],
   ];
-  for (const [label, src, reason] of refused) {
+  for (const [label, src, reason, fileName] of refused) {
     it(`refuses ${label}`, () => {
-      const found = walkFindings(src);
+      const found = walkFindings(src, fileName);
       expect(found.some((r) => r.startsWith(reason)), found.join(" | ") || "(no finding)").toBe(true);
     });
   }
@@ -355,6 +369,10 @@ describe("walkFindings, one arm per rule", () => {
     ["namespace readFileSync through a require cast", `const src = (require("node:fs") as typeof import("node:fs")).readFileSync(p, "utf8");`],
     ["namespace existsSync", `import fs from "node:fs"; if (fs.existsSync(p)) fs.writeFileSync(p, "x");`],
     ["a type-only fs import", `import type { Dirent } from "node:fs"; let d: Dirent;`],
+    // G6: element-level `type`, not clause-level, so it takes the per-element branch.
+    ["an element-level type import beside a value import", `import { type Dirent, readFileSync } from "node:fs"; let d: Dirent; readFileSync(p, "utf8");`],
+    // G10: a type query on the namespace is not a use of it.
+    ["typeof the fs namespace", `import fs from "node:fs"; type F = typeof fs;`],
     ["the word recursive in a comment or string", `// a recursive RECORDING PROXY\nconst WRAP = { recursive: true };`],
     ["a dynamic import of one member", `const { readFileSync } = await import("node:fs"); readFileSync(p, "utf8");`],
     ["import.meta.glob one level deep (the archetype registry)", `const modules = import.meta.glob("./*/index.ts", { eager: true });`],
