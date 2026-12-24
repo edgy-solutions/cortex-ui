@@ -152,7 +152,7 @@ named in each of the first four files:
 | `src/lib/rawFields.test.ts`, `src/archetypes/subjectConceptOmitted.test.tsx` | remove the id from the undeclared lists, if it was there (step 7) | the tests go red |
 | `src/archetypes/waterfall/advertise.test.ts` | your `[id, servedClass]` pair, if you set `servedClass` (step 4): the test pins the exact list of packages that set it | the test goes red |
 
-That makes **four edits in source and up to three in tests**. The edits force each other in a chain, starting
+That makes **four edits in source and up to four in tests** (three rows; one row names two files). The edits force each other in a chain, starting
 from the dispatch case:
 - A dispatch case forces the union entry. `ArchetypeGlyph.test.ts` goes red: "NOTHING the interpreter dispatches
   falls through to a question mark".
