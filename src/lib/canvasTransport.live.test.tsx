@@ -17,7 +17,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, cleanup, fireEvent, waitFor } from "@testing-library/react";
 import type { AxiosAdapter, InternalAxiosRequestConfig } from "axios";
-import type { Artifact } from "@/api/types";
 
 type Reply = { status: number; data: unknown } | "network";
 const h = vi.hoisted(() => ({
@@ -76,7 +75,7 @@ import { changeCanvasSetting, readCanvasSettings } from "@/api/client";
 
 const PATH = "/me/canvases/walk/settings";
 const art = (id: string) =>
-  ({ id, question_text: `question ${id}`, summary: "", routing: null, rendered_output: { archetype: "MULTI_SERIES", components: [{ archetype: "MULTI_SERIES", rows: [] }] } }) as unknown as Artifact;
+  ({ id, question_text: `question ${id}`, summary: "", routing: null, rendered_output: { archetype: "MULTI_SERIES", components: [{ archetype: "MULTI_SERIES", rows: [] }] } }) as unknown as ReturnType<typeof useCanvasStore.getState>["artifacts"][number];
 
 const settingsCalls = (method: string) => h.seen.filter((s) => s.method === method && /\/settings$/.test(s.url));
 const select = (c: HTMLElement) => c.querySelector<HTMLSelectElement>('[data-canvas-settings-bar="walk"] select');
