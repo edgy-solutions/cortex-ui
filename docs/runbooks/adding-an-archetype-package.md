@@ -121,7 +121,8 @@ the first error, not the count.
 
 `servedClass` is optional. Set it, for example `mesh:FlowDecomposition`, when the card should be offered because
 the server serves a menu block for that class. **Never add a menu constant or a hand row for the menu** (config
-names the case; see `waterfall/advertise.test.ts`).
+names the case; see `waterfall/advertise.test.ts`). That test pins the exact list of packages that set `servedClass`,
+so setting it also means adding your pair there (step 5's table).
 
 ### 5. The dispatch case
 
@@ -144,16 +145,22 @@ named in each of the first four files:
 | site | what you add | forced? |
 |---|---|---|
 | `src/components/registry/SemanticInterpreter.tsx` | the dispatch case above; the id in `isFullWidth` if the card wants the full row | no: a missing case falls to `default`, which draws the generic `StructuredFields` field list |
-| `src/lib/answerDisplay.ts` | the id in the `AnswerArchetype` union, in the `satisfies` list, and its label | **tsc**, once the id is in the union |
+| `src/lib/answerDisplay.ts` | the id in the `AnswerArchetype` union, in the `DISPLAY_ARCHETYPES` list, and its label | **`ArchetypeGlyph.test.ts`**, not tsc: `satisfies` checks each member, not that the list is complete, and the label switch has a `default` |
 | `src/lib/fallbackDisclosure.ts` | the id in `CLAIMS_AN_ANSWER` (`Record<AnswerArchetype, boolean>`): `true` for an answer, `false` for a request | **tsc** |
 | `src/components/NeuralStream/ArchetypeGlyph.tsx` | a glyph case, distinct from every other | **`ArchetypeGlyph.test.ts`**, once the id is in the union (the code's `default` would otherwise draw the unknown question mark) |
 | `src/components/registry/projectedTupleParity.test.ts` | the row mirror (step 1) | no |
 | `src/lib/rawFields.test.ts`, `src/archetypes/subjectConceptOmitted.test.tsx` | remove the id from the undeclared lists, if it was there (step 7) | the tests go red |
+| `src/archetypes/waterfall/advertise.test.ts` | your `[id, servedClass]` pair, if you set `servedClass` (step 4): the test pins the exact list of packages that set it | the test goes red |
 
-That makes **four edits in source and one or two in tests**. Adding the id to the `AnswerArchetype` union forces
-the label, the fallback disclosure and the glyph, by `tsc` or by `ArchetypeGlyph.test.ts`.
-- Nothing forces the dispatch case or the union entry itself. Without the case, the live card draws as a generic
-  field list, and no test goes red.
+That makes **four edits in source and up to three in tests**. The edits force each other in a chain, starting
+from the dispatch case:
+- A dispatch case forces the union entry. `ArchetypeGlyph.test.ts` goes red: "NOTHING the interpreter dispatches
+  falls through to a question mark".
+- The union entry forces the `CLAIMS_AN_ANSWER` entry (by `tsc`) and the `DISPLAY_ARCHETYPES` entry (by the same
+  test: "covers the union").
+- The list entry forces a label and a glyph of its own (by the same test).
+- **Only the dispatch case is unforced.** Leave it out and the live card draws as a generic field list, and the
+  full suite stays green.
 - WATERFALL's own commit (`7ec7b47`) lists the dispatch, label, glyph and fallback disclosure landing together.
   Treat that as the minimum.
 
