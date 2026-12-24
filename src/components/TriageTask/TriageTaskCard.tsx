@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { taskStateWord } from "@/lib/taskDeclaration";
-import type { TaskState } from "@/api/types";
+import type { HumanTask as WireHumanTask } from "@/api/generated/bff";
 import { AlertTriangle, CheckCircle2, RotateCw } from "lucide-react";
 import { toast } from "sonner";
 import { FederatedImage } from "@/components/mesh/FederatedImage";
@@ -39,12 +39,11 @@ export interface TriageTaskPayload {
   task_id: string;
   kind: string;
   /**
-   * THE SHARED UNION. This was the THIRD inline declaration of one fact — `TaskRef` had six
-   * values, `ApprovalTaskPayload` four, and this a DIFFERENT six. All three typechecked, none
-   * compared, and each governed its own surface. Found by the drift guard in
-   * `src/api/taskState.test.ts`, not by reading — which is the point of having it.
+   * The wire's own type, not a copy: `pending`, `superseded`, `timed_out`, or the decision verb,
+   * an open `string` on which only `pending` is branched. This was once the third inline
+   * declaration of one fact, each different; `src/api/taskState.test.ts` holds it to the wire.
    */
-  task_state?: TaskState;
+  task_state?: WireHumanTask["status"];
   /** The decision that settled it, when this page holds one (`HumanTask.decision`). */
   decision?: string;
   title: string;

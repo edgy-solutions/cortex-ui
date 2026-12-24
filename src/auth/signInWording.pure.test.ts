@@ -6,7 +6,7 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import axios from "axios";
-import { SIGN_IN_LINE, SignInRequiredError, registerSignIn, resetAuthGate, signInLine } from "./authGate";
+import { SIGN_IN_LINE, SignInRequiredError, httpStatusOf, registerSignIn, resetAuthGate, signInLine } from "./authGate";
 import { classifyExportError } from "@/components/ApprovalTask/ExportProfilePicker";
 import { actFailureFallback, actRefusal } from "@/lib/reviewRowEdits";
 import { reviewRouteFailure } from "@/lib/promotionReview";
@@ -153,6 +153,27 @@ describe("client.ts: fetchBffVersion and the shared status line", () => {
     await expect(fetchDataModuleFigures("u")).rejects.toThrow(SENTENCE);
     get.mockRejectedValueOnce({ isAxiosError: true, response: { status: 403, statusText: "Forbidden", data: {} } });
     await expect(fetchDataModuleFigures("u")).rejects.toThrow("403 Forbidden");
+  });
+
+  it("fetchGraphNode (throwStatusLine): a non-2xx keeps '<status> <text>' AND carries the status number", async () => {
+    const { fetchGraphNode, HttpStatusError } = await import("@/api/client");
+    const { httpStatusOf } = await import("./authGate");
+    for (const [status, text] of [[404, "Not Found"], [503, "Service Unavailable"], [502, "Bad Gateway"]] as const) {
+      get.mockRejectedValueOnce({ isAxiosError: true, response: { status, statusText: text, data: {} } });
+      const err = await fetchGraphNode("n").then(() => null, (e: unknown) => e);
+      expect(err).toBeInstanceOf(HttpStatusError);
+      expect((err as Error).message).toBe(`${status} ${text}`);
+      expect(httpStatusOf(err)).toBe(status);
+    }
+  });
+
+  it("httpStatusOf: own status, then response.status, else null", () => {
+    expect(httpStatusOf({ status: 404 })).toBe(404);
+    expect(httpStatusOf({ response: { status: 503 } })).toBe(503);
+    expect(httpStatusOf({ status: "404", response: { status: 502 } })).toBe(502);
+    expect(httpStatusOf(new Error("404 Not Found"))).toBeNull();
+    expect(httpStatusOf(null)).toBeNull();
+    expect(httpStatusOf(undefined)).toBeNull();
   });
 
   it("fetchAskableMeasures: a 401 is a refused read carrying the sentence", async () => {

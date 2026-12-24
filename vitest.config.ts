@@ -63,6 +63,8 @@ export const SOURCE_SCANS = [
   "src/registry/frontendCapabilities.componentCensus.test.ts",
   // ── the guard, 12-16: refuses a whole-tree walk in unit, and walks src/ itself to do it ──
   "src/lib/noWholeTreeWalkInUnit.test.ts",
+  // ── the hand-written types ratchet, 12-17 (parses every file under src/) ──
+  "src/api/handTypes.ratchet.test.ts",
 ];
 
 /** The limit for a whole-tree check (the `source-scans` project). Everything else keeps 5 s. */

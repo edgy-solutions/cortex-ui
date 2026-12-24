@@ -40,11 +40,9 @@ import {
 import {
   type StreamEvent,
   type InterviewRequest,
-  type Entitlements,
-  type DecisionSubgraphRequest,
 } from "./types";
 import type { Operations as BffOperations } from "./generated/bff";
-import type { HeaderEdit_field, HumanTaskActRequest_reason_code } from "./generated/bff";
+import type { DecisionSubgraphRequest, Entitlements, HeaderEdit_field, HumanTaskActRequest_reason_code } from "./generated/bff";
 import type { Operations as V1Operations } from "./generated/ingestV1";
 import { QUEUE_READ_TIMEOUT_MS } from "@/lib/queueReadBound";
 
@@ -198,12 +196,25 @@ export async function request<K extends OpKey>(
   return (await requestFull(op, args, cfg)).data;
 }
 
+/**
+ * A non-2xx from a status-line read. The message is still `<status> <statusText>`, as the fetch sites showed; `status`
+ * is the number, so a caller that words a status (`httpStatusOf` in authGate) keys on it, never on the message text.
+ */
+export class HttpStatusError extends Error {
+  readonly status: number;
+  constructor(status: number, statusText?: string) {
+    super(`${status} ${statusText ?? ""}`.trimEnd());
+    this.name = "HttpStatusError";
+    this.status = status;
+  }
+}
+
 /** axios throws on non-2xx where fetch did not; callers that showed `${status} ${statusText}` keep that line. */
 function throwStatusLine(e: unknown): never {
   // A 401 is the person being sent to sign in: the sentence, never "401 Unauthorized".
   if (signInLine(e) !== null) throw isSignInRequired(e) ? e : new SignInRequiredError(401);
   const r = (e as { response?: { status?: number; statusText?: string } })?.response;
-  if (r && typeof r.status === "number") throw new Error(`${r.status} ${r.statusText ?? ""}`.trimEnd());
+  if (r && typeof r.status === "number") throw new HttpStatusError(r.status, r.statusText);
   throw e;
 }
 
