@@ -16,7 +16,7 @@ import path from "node:path";
  */
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { usePersonaStore } from "./usePersonaStore";
-import type { Entitlements } from "@/api/types";
+import type { Entitlements } from "@/api/generated/bff";
 
 const noSleep = () => Promise.resolve();
 

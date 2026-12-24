@@ -10,7 +10,7 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { render, cleanup, fireEvent } from "@testing-library/react";
 import { PersonaPicker } from "@/components/PersonaPicker";
 import { usePersonaStore } from "@/store/usePersonaStore";
-import type { Entitlements } from "@/api/types";
+import type { Entitlements } from "@/api/generated/bff";
 import { inScope, pickableDomains, PLATFORM_DOMAINS } from "./platformDomains";
 
 const matrix = (cells: [string, string][], def: [string, string] | null = null) =>

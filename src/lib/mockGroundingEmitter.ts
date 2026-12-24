@@ -1,4 +1,5 @@
-import type { StreamEvent, RouteDecision, Source, GraphTraceNode, DashboardUI } from "@/api/types";
+import type { StreamEvent, RouteDecision, Source, GraphTraceNode } from "@/api/types";
+import type { DashboardUI } from "@platform/iagent-contracts";
 import { readRuntimeConfig } from "@/config";
 
 /**

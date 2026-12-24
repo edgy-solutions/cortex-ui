@@ -61,6 +61,8 @@ export const SOURCE_SCANS = [
   "src/lib/noSessionsReads.test.ts",
   "src/lib/queueReadCensus.test.ts",
   "src/registry/frontendCapabilities.componentCensus.test.ts",
+  // ── the hand-written types ratchet, 12-17 (parses every file under src/) ──
+  "src/api/handTypes.ratchet.test.ts",
 ];
 
 /** The limit for a whole-tree check (the `source-scans` project). Everything else keeps 5 s. */

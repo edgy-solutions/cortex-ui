@@ -8,7 +8,8 @@
  */
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, cleanup } from "@testing-library/react";
-import type { Artifact, TaskState } from "@/api/types";
+import type { Artifact } from "@/api/types";
+import type { HumanTask as WireHumanTask } from "@/api/generated/bff";
 
 vi.mock("./LiveAnswerStrip", () => ({ LiveAnswerStrip: () => null }));
 vi.mock("./useLiveStages", () => ({ useLiveStages: () => ({ active: false }) }));
@@ -65,7 +66,7 @@ const failedDrop = (): Artifact =>
     }),
   });
 
-const task = (i: number, task_state: TaskState): Artifact =>
+const task = (i: number, task_state: WireHumanTask["status"]): Artifact =>
   ({
     id: `task-${i}`,
     status: "complete",
