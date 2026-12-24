@@ -3,7 +3,7 @@ import {
   isKnownDisposition,
   validateSourceLedger,
   type LedgerRow,
-} from "./SourceLedger.contract";
+} from "./contract";
 
 /**
  * SourceLedger — every source accounted for, each row a finding or a named absence.
@@ -17,8 +17,9 @@ import {
  * badge, or a count of holes rendered as reassurance would all be wrong on every cost review —
  * and wrong in the flattering direction, which is the one nobody reports.
  */
-export function SourceLedger({ component }: { component: unknown }) {
-  const result = validateSourceLedger(component);
+export function SourceLedger({ rows: rawRows, summary: rawSummary }: { rows?: unknown; summary?: unknown }) {
+  // The dispatch hands over the two fields the validator reads (`rows`, `summary`) and nothing else.
+  const result = validateSourceLedger({ rows: rawRows, summary: rawSummary });
   if (result.kind === "empty") {
     // A ledger accounting for nothing cannot support the claim this archetype makes. Said
     // plainly rather than drawn as a heading over a blank space, which reads as "nothing was

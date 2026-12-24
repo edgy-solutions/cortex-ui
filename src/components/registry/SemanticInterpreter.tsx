@@ -17,7 +17,6 @@ import { AskCardConnected } from "../elicitation/AskCardConnected";
 import { RefusalOrChoice } from "./RefusalOrChoice";
 import { readRefusalEnvelope } from "@/lib/refusalEnvelope";
 import { NamedHole } from "./NamedHole";
-import { SourceLedger } from "../ledger/SourceLedger";
 import { StepLadder } from "../planning/StepLadder";
 import { useMeshConfig, DynamicIcon } from "@/lib/meshPersonaConfig";
 import { ChartWidget } from "../mesh/ChartWidget";
@@ -467,12 +466,25 @@ const renderComponent = (
       // assert a magnitude order nobody stated.
       return <StepLadder component={comp} scope_label={comp.scope_label} />;
 
-    case "SOURCE_LEDGER":
+    case "SOURCE_LEDGER": {
       // N sources, EVERY ONE ACCOUNTED FOR — a row per source whatever happened to it, so
       // "three sources, one of which said nothing" is distinguishable from "two sources". The
       // card keys on each row's own disposition and never on which dispositions are PRESENT:
       // a `fail`-refusal producer cannot emit a hole at all, so a hole-free ledger is ordinary.
-      return <SourceLedger component={comp} />;
+      // ADR-0055 package: same data-driven dispatch as COMPETING_MEASURES, and the same local
+      // PascalCase binding (assembleCapabilities.test.ts scans for the JSX tag).
+      const pkg = archetypePackage("SOURCE_LEDGER");
+      if (!pkg) break;
+      const SourceLedger = pkg.Card;
+      return (
+        <SourceLedger
+          {...{
+            [pkg.row.payload_key]: comp[pkg.row.payload_key],
+            ...pick(comp, pkg.reads),
+          }}
+        />
+      );
+    }
 
     case "NAMED_HOLE":
       // ADR-0050 §5. NOT an answer and NOT an empty card: a panel the template declared and

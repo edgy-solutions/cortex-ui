@@ -11,6 +11,7 @@
  * (`needsYou`), and a served delegation mark (`delegated`).
  */
 import { create } from "zustand";
+import type { HumanTask as WireHumanTask } from "@/api/generated/bff";
 
 export interface HumanTask {
   id: string; // per-recipient projection row id
@@ -18,11 +19,11 @@ export interface HumanTask {
   workflowId: string | null;
   audience: string; // e.g. "promotion:DATA_ENGINEERING"
   kind: string; // "workflow_ack" | "access_request"
-  // Terminal statuses are PER SPECIES. A triage task is acknowledged/redriven, never
-  // "approved"/"rejected" — the server refuses those verbs on it (422), and a projection that
-  // coerced them would record a decision the task cannot represent. Only `pending` is
-  // load-bearing for queue filtering, so the terminal vocabulary widens safely.
-  status: "pending" | "approved" | "rejected" | "acknowledged" | "redriven" | "expired";
+  // The wire's `HumanTask.status`, a plain string. The producer writes `pending`, `superseded`, `timed_out`, or the
+  // decision verb itself (one the task's declaration accepts; Lane 1, 2026-12-20). This was a closed union of six,
+  // narrower than the fifteen in `@/api/types` and missing `superseded` and `timed_out`; the verbs are the
+  // declaration's, so no list of them lives here. Only `pending` is load-bearing for queue filtering.
+  status: WireHumanTask["status"];
   /**
    * THE VERB THE SERVER ACCEPTED, held by this page only. Written by `markTaskResolvedByTaskId` when
    * this viewer's act lands, or when a 409 names the settled row's decision. No served read carries

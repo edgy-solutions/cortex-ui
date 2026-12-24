@@ -10,7 +10,7 @@
  */
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, cleanup } from "@testing-library/react";
-import type { TaskState } from "@/api/types";
+import type { HumanTask as WireHumanTask } from "@/api/generated/bff";
 import type { HumanTask } from "@/store/useHumanTaskStore";
 import { taskToArtifact } from "@/lib/taskArtifact";
 import { taskStateWord } from "@/lib/taskDeclaration";
@@ -23,18 +23,19 @@ import { StageCard } from "./StageCard";
 vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} unobserve() {} });
 afterEach(cleanup);
 
-/** Every TaskState. A Record keyed on the union, so tsc refuses this list the day one is added
- *  (proved 10-28: written with 13 of the 15, it failed TS2739; a hand-counted length arm beside
- *  it agreed with the short list and passed, so it was removed). */
-const ALL_STATES: Record<TaskState, true> = {
-  pending: true, approved: true, rejected: true, expired: true,
-  acknowledged: true, redriven: true,
-  accepted: true, concurred: true, not_concurred: true, returned_for_rework: true,
-  linked: true, new_hazard: true, dismissed: true,
-  redrafted: true, withdrawn: true,
-};
+/** Task states as the producer writes them (Lane 1, 2026-12-20): `pending`; `superseded` and `timed_out`, which no
+ *  person decides; and the decision verb itself. The verbs are the declaration's, so there is no closed list to be
+ *  exhaustive over: this is a sample across the species, plus a verb that was never on cortex's old union and the
+ *  two fixed values that union lacked. Each must read as itself. */
+const STATES: readonly WireHumanTask["status"][] = [
+  "pending", "superseded", "timed_out",
+  "approved", "rejected", "acknowledged", "redriven",
+  "accepted", "concurred", "not_concurred", "returned_for_rework",
+  "linked", "new_hazard", "dismissed", "redrafted", "withdrawn",
+  "replace_after_resupply",
+];
 
-const humanTask = (status: TaskState): HumanTask => ({
+const humanTask = (status: WireHumanTask["status"]): HumanTask => ({
   id: `row-${status}`,
   taskId: `t-${status}`,
   workflowId: "wf-1",
@@ -49,7 +50,7 @@ const humanTask = (status: TaskState): HumanTask => ({
   createdAt: Date.now() - 24 * 3_600_000,
 });
 
-const metaOf = (status: TaskState, decision?: string): string => {
+const metaOf = (status: WireHumanTask["status"], decision?: string): string => {
   const a = taskToArtifact({ ...humanTask(status), decision });
   render(<StageCard artifact={a} focused={false} onClick={() => {}} onDoubleClick={() => {}} style={{}} />);
   const meta = document.querySelector('[data-testid="stage-tile-meta"]');
@@ -78,7 +79,7 @@ describe("a canvas task card shows the task's state, not the answer's", () => {
 
   it("every task state reads as itself, and none reads complete", () => {
     const wrong: string[] = [];
-    for (const s of Object.keys(ALL_STATES) as TaskState[]) {
+    for (const s of STATES) {
       const meta = metaOf(s);
       if (!meta.startsWith(`${s} · `) || meta.includes("complete")) wrong.push(`${s} → "${meta}"`);
       cleanup();

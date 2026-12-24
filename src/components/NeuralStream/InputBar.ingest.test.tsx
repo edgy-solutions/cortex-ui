@@ -59,7 +59,7 @@ import { INGEST_ACCEPT } from "@/lib/ingestAccept";
 import { DRAG_IDLE_MS } from "@/lib/fileDropGuard";
 import { usePersonaStore } from "@/store/usePersonaStore";
 import { NO_DROP_IDENTITY } from "@/lib/dropIdentity";
-import type { Entitlements } from "@/api/types";
+import type { Entitlements } from "@/api/generated/bff";
 
 const pdf = () => new File(["%PDF-1.4\n"], "PCN26-117.pdf", { type: "application/pdf" });
 
