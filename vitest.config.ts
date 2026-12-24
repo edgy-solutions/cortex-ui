@@ -52,6 +52,15 @@ export const SOURCE_SCANS = [
   "src/auth/noAuthReads.test.ts",
   "src/lib/noCurrencySymbol.census.test.ts",
   "src/lib/noScrollIntoView.census.test.ts",
+  // ── the census of 12-15 (architect): every other test that recurses from src/ or the repo root ──
+  "src/archetypes/model-explanation/proposedMarker.test.ts",
+  "src/components/ApprovalTask/caseFailedNotice.test.tsx",
+  "src/components/ApprovalTask/queueStaleNotice.test.tsx",
+  "src/components/drill/DrillPanel.test.tsx",
+  "src/lib/documents.test.tsx",
+  "src/lib/noSessionsReads.test.ts",
+  "src/lib/queueReadCensus.test.ts",
+  "src/registry/frontendCapabilities.componentCensus.test.ts",
   // ── the hand-written types ratchet, 12-17 (parses every file under src/) ──
   "src/api/handTypes.ratchet.test.ts",
 ];
