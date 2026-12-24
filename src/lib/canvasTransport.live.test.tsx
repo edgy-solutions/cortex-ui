@@ -72,6 +72,7 @@ import { useCanvasStore } from "@/store/useCanvasStore";
 import { useStageStore } from "@/store/useStageStore";
 import { LIVE_CANVAS_TRANSPORT, getCanvasTransport } from "@/lib/canvasTransport";
 import { REF_A, servedSetting, servedState } from "@/lib/canvasSettings.fixtures";
+import { changeCanvasSetting, readCanvasSettings } from "@/api/client";
 
 const PATH = "/me/canvases/walk/settings";
 const art = (id: string) =>
@@ -167,5 +168,24 @@ describe("the canvas settings bar runs on the real calls, with no transport set"
     await new Promise((r) => setTimeout(r, 20));
     expect(container.querySelector('[data-canvas-settings-bar="walk"]')).toBeNull();
     expect(settingsCalls("post")).toEqual([]);
+  });
+});
+
+// rev-a's Q1 on #72: `walk` encodes to itself, so dropping encodeURIComponent turned nothing red. An id with a
+// space and a slash must reach the wire encoded, on both calls; a raw slash would name a different route.
+describe("the canvas id is encoded in the settings path", () => {
+  const ID = "a b/c";
+  const ENCODED = "/me/canvases/a%20b%2Fc/settings";
+
+  it("GET encodes it", async () => {
+    await readCanvasSettings(ID, new AbortController().signal);
+    expect(settingsCalls("get").map((c) => c.url)).toEqual([ENCODED]);
+  });
+
+  it("POST encodes it, and the body still names the canvas raw", async () => {
+    await changeCanvasSetting({ canvas_id: ID, setting_version: 1, setting: { referent: REF_A, kind: "one", value: "a2" } }, new AbortController().signal);
+    const posts = settingsCalls("post");
+    expect(posts.map((c) => c.url)).toEqual([ENCODED]);
+    expect((posts[0]!.body as Record<string, unknown>).canvas_id).toBe(ID);
   });
 });
