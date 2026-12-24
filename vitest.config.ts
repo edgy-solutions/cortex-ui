@@ -48,6 +48,10 @@ export const SOURCE_SCANS = [
   "src/lib/noNodeBuiltinsInTheBundle.test.ts",
   "src/lib/seedPortfolioCanvas.reachability.test.ts",
   "src/runtimeConfig.guard.test.ts",
+  // ── whole-tree walkers, 12-15: each read every file under src/ inside the unit project's 5 s ──
+  "src/auth/noAuthReads.test.ts",
+  "src/lib/noCurrencySymbol.census.test.ts",
+  "src/lib/noScrollIntoView.census.test.ts",
   // ── the hand-written types ratchet, 12-17 (parses every file under src/) ──
   "src/api/handTypes.ratchet.test.ts",
 ];
