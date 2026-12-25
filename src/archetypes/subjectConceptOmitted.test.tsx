@@ -26,6 +26,7 @@ import { parityComponents as multiSeries } from "./multi-series/parityPopulation
 import { parityComponents as shortfall } from "./shortfall-grid/parityPopulation.testkit";
 import { parityComponents as variance } from "./variance-tree/parityPopulation.testkit";
 import { PROJECTED_ARCHETYPES } from "./projectedPopulation.testkit";
+import { WATERFALL_FIXTURES } from "./waterfall/fixtures";
 
 // The Gantt library cannot lay out in jsdom; what is compared here is the card around it.
 vi.mock("@svar-ui/react-gantt", () => ({
@@ -162,6 +163,12 @@ const PACKAGES: Record<string, (r: (f: string) => unknown) => Record<string, Com
   MULTI_SERIES: multiSeries,
   SHORTFALL_GRID: shortfall,
   VARIANCE_TREE: variance,
+  // Projected from the 0.4.103 pin on. No parity testkit: every packaged fixture, keyed by name (the
+  // refusals among them are on purpose).
+  WATERFALL: () =>
+    Object.fromEntries(
+      WATERFALL_FIXTURES.map((f) => [`fixture:${f.name}`, { archetype: "WATERFALL", ...f.payload }]),
+    ),
 };
 
 function population(archetype: string): Walked[] {

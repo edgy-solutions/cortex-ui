@@ -27,7 +27,7 @@ import {
 import { readTaskKindsResponse } from "@/lib/taskDeclaration";
 import { DRILL_DOWNLOAD_PATH, DRILL_PAGE_VERB, type DrillDownloadParams, type DrillFile, type DrillPageParams } from "@/lib/drillRows";
 import { readAskableMeasures, readAskableRefusal, type AskableRead } from "@/lib/askableMeasures";
-import { EXAMPLE_QUESTIONS_PATH, readExampleQuestions, type ExamplesRead } from "@/lib/exampleQuestions";
+import { readExampleQuestions, type ExamplesRead } from "@/lib/exampleQuestions";
 import type { SendCell } from "@/lib/sendReadiness";
 import { readSeedConflict, type AskBearingRefusal } from "@/lib/askBearingRefusal";
 import { readPolicyRefusal, type PolicyRefusal } from "@/lib/policyRefusal";
@@ -681,8 +681,8 @@ export async function streamInterviewResponse(
  * carries both paths). The body is `{frontend_id, message: "", session_id, rerun: {of, bindings}}`:
  * `_rerun_prestream` refuses a re-run that carries any other turn field, and refuses an unknown key
  * inside `rerun`. `rerun` is in `InterviewRequest` from invincible-agent ef3d450c (0.4.101 at
- * 24ed5d2c), NOT in the BFF snapshot at the sibling pin (0.4.92); the request is sealed by
- * `src/lib/rerunTransport.live.test.ts` against the producer's schema at 24ed5d2c.
+ * 24ed5d2c), and in the BFF snapshot from the 0.4.103 pin (8ea4abf8), so the request seal replays it;
+ * `src/lib/rerunTransport.live.test.ts` also seals it against the producer's schema at 24ed5d2c.
  *
  * Outcomes, as `RerunTransport.rerun` declares them:
  * - a non-2xx answer before the stream -> `refused` with the status and the body as served (JSON,
@@ -1255,16 +1255,15 @@ export async function fetchAskableMeasures(cell?: SendCell): Promise<AskableRead
 
 /**
  * The example questions the caller can try (`GET /example_questions`, invincible-agent #754 at c37bcab3), read by
- * `readExampleQuestions`. Not in the BFF snapshot at the sibling pin (f7c3f5e6), so NOT_TRANSPORT in the request
- * seal and the path is spelled once in src/lib/exampleQuestions.ts. The shared `api` instance, so the bearer
- * attaches. The cell is the ask's, sent as fetchAskableMeasures sends it: both keys or neither, repeated keys.
+ * `readExampleQuestions`. In the BFF snapshot from the 0.4.103 pin (8ea4abf8), so it goes through the typed
+ * `request` like fetchAskableMeasures, and both client seals replay it. The cell is the ask's, sent as
+ * fetchAskableMeasures sends it: both keys or neither, repeated keys.
  * null = unreachable, distinct from every served state; a refusal the server SAID is read as one.
  */
 export async function fetchExampleQuestions(cell?: SendCell): Promise<ExamplesRead | null> {
   try {
-    const params = cell ? { active_persona: cell.active_persona, active_domains: cell.active_domains } : undefined;
-    const { data } = await api.get<unknown>(EXAMPLE_QUESTIONS_PATH, { params, paramsSerializer: { indexes: null } });
-    return readExampleQuestions(data);
+    const args = cell ? { query: { active_persona: cell.active_persona, active_domains: cell.active_domains } } : {};
+    return readExampleQuestions(await request("GET /example_questions", args, { paramsSerializer: { indexes: null } }));
   } catch (e) {
     const refusal = readAskableRefusal(e);
     return refusal ? { kind: "refused", refusal } : null;
@@ -1626,7 +1625,7 @@ export async function fetchDrillPage(params: DrillPageParams): Promise<unknown> 
 
 /**
  * The server's own file of the same rows: `POST /finance/drill_rows/download` (invincible-agent #603, in
- * 0.4.94; not in the snapshot at the sibling pin, so NOT_TRANSPORT in the request seal). A Blob refusal
+ * 0.4.94; in the BFF snapshot from the 0.4.103 pin, 8ea4abf8, so the request seal replays it). A Blob refusal
  * is re-read as JSON before the axios error is thrown.
  */
 export async function downloadDrillRows(params: DrillDownloadParams): Promise<DrillFile> {

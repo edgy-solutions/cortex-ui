@@ -307,7 +307,25 @@ env:
   #   unchanged across the two shas. docs/api: cortex-bff gains GET /askable_measures (+ its response/params schemas);
   #   ingest-v1 1.10.0 -> 1.10.1 (HumanTask.task_id required, no longer nullable); mcp.openapi.json also moved (not read here).
   #   Gate: the full suite against a git-archive export of f7c3f5e6 placed as the sibling invincible-agent.
-  PRODUCER_REF: f7c3f5e617e782c82a90016475f77dc540444b9e
+  # 2026-12-17 RE-PIN to 8ea4abf8 (tag invincible-agent-0.4.103), DRAFT: merges after 0.4.103 rolls (architect 12-17,
+  #   via Chris). Check 1 NOT done: 0.4.103 has not rolled. Check 2: task_kinds (all four dirs) and review_shapes diff
+  #   f7c3f5e6..8ea4abf8 is EMPTY (control: policy/ whole, 85 files differ). Check 3: uv.lock moves iagent-mesh v0.9.26 ->
+  #   v0.9.32; meshSdkParity reads its own SDK checkout (sdk_ref in its fixture, v0.9.8), so this pin does not move it.
+  #   docs/api: cortex-bff gains GET /example_questions (ExampleQuestion, ExampleQuestionsResponse), POST
+  #   /finance/drill_rows/download, and InterviewRequest.rerun; ingest-v1 byte-identical; mcp.openapi.json moved (not read).
+  #   Gate: the full suite in a layout with a shared clone of 8ea4abf8 as the sibling invincible-agent.
+  # 2026-12-25 RE-PIN to cbaa2ec9 (tag invincible-agent-0.4.106). This replaces the 12-17 draft entry above
+  #   (0.4.103); 0.4.106 is the release that rolled. Check 1 NOT read by cortex: cited from roll-linux's notice
+  #   2026-12-25 ...0-4-106-is-live (revision 258, live since 05:55:46Z, checks clean at 06:05Z); there is no
+  #   kube context on this box. Check 2: task_kinds (all six dirs: the three under policy/ and the three
+  #   socratic expected/ fixtures) and review_shapes (policy/review_shapes/, src/iagent/review_shapes.py)
+  #   diff 8ea4abf8..cbaa2ec9 is EMPTY (control: policy/ whole, 6 files differ; rev-e ran it too). Check 3:
+  #   uv.lock moves iagent-mesh v0.9.32 (0693dc60) -> v0.9.35 (6abd5827); meshSdkParity reads its own SDK
+  #   checkout (sdk_ref in its fixture), so this pin does not move it; #78 re-extracts it at v0.9.35. docs/api:
+  #   cortex-bff keeps its 88 paths, two descriptions change (/graph/node/{node_id}, /node_details/{node_id}),
+  #   and it adds RouteDecision with its About, Acting, Action and HandledBy parts; ingest-v1 byte-identical.
+  #   Gate: the full suite in a layout with a clone of the tag as the sibling invincible-agent.
+  PRODUCER_REF: cbaa2ec93129a04d365f01986743cadd9e3e19c6
 
 permissions:
   contents: read

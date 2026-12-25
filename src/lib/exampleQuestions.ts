@@ -13,11 +13,10 @@
  *
  * `composed: false` means nothing was read; it never means "none".
  *
- * Not in the BFF snapshot at the sibling pin (f7c3f5e6), so the path is spelled once, here.
+ * Declared in the BFF snapshot from the 0.4.103 pin (8ea4abf8); `fetchExampleQuestions` calls it through the typed
+ * `request`, and both client seals replay it.
  */
 import { readInvalidList, type AskableRefusal, type Invalid } from "@/lib/askableMeasures";
-
-export const EXAMPLE_QUESTIONS_PATH = "/example_questions";
 
 export type ExampleRow = { question: string; verb: string; engine: string | null };
 

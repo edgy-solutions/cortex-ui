@@ -1,15 +1,15 @@
 {
   "cortex-bff.openapi.json": {
     "repo": "invincible-agent",
-    "sha": "f7c3f5e617e782c82a90016475f77dc540444b9e",
-    "branch": "release 0.4.92 (deployed 2026-11-25, rev 242)",
+    "sha": "cbaa2ec93129a04d365f01986743cadd9e3e19c6",
+    "branch": "release 0.4.106 (tag invincible-agent-0.4.106; live on the sandbox since 2026-12-25)",
     "path": "docs/api/cortex-bff.openapi.json",
-    "sha256": "fe04970b8591fe9ad00420e05c2d6fdd3025c880946cbd55af36ea841c5d9db1"
+    "sha256": "beabed5366698b119571049c8fe64ab91f97ff75c7dd7c78eed5a5beac2462c6"
   },
   "ingest-v1.openapi.json": {
     "repo": "invincible-agent",
-    "sha": "f7c3f5e617e782c82a90016475f77dc540444b9e",
-    "branch": "release 0.4.92 (deployed 2026-11-25, rev 242)",
+    "sha": "cbaa2ec93129a04d365f01986743cadd9e3e19c6",
+    "branch": "release 0.4.106 (tag invincible-agent-0.4.106; live on the sandbox since 2026-12-25)",
     "path": "docs/api/ingest-v1.openapi.json",
     "sha256": "f55eaf48f418cd83eae933a8b36046758a6b3b2871ceb3d803d8c6bb8db5eb59"
   }

@@ -46,6 +46,7 @@ import { VARIANCE_TREE_ROW } from "@/archetypes/variance-tree/row";
 import { MULTI_SERIES_ROW } from "@/archetypes/multi-series/row";
 import { SHORTFALL_GRID_ROW } from "@/archetypes/shortfall-grid/row";
 import { DELTA_SET_ROW } from "@/archetypes/delta-set/row";
+import { WATERFALL_ROW } from "@/archetypes/waterfall/row";
 import { SOURCE_LEDGER_ROW } from "@/archetypes/source-ledger/row";
 import { CONTRIBUTION_RANKING_ENVELOPE_FIELDS } from "@/archetypes/contribution-ranking/contract";
 
@@ -148,7 +149,7 @@ describe("the CONTRIBUTION_RANKING projector tuple, as the producer declares it"
     ).toBeGreaterThan(0);
   });
 
-  it.skipIf(FOUND.length === 0)("names EIGHT fields, and the count is asserted on purpose", () => {
+  it.skipIf(FOUND.length === 0)("names TWELVE fields, and the count is asserted on purpose", () => {
     const fields = declaredEnvelopeFields(readFileSync(FOUND[0], "utf8"));
     // ⛔ IT WAS SIX, AND THE EXACT COUNT IS WHY WE KNOW. This was written `toHaveLength(6)` with
     // the note "if the producer adds a seventh field, this goes red and someone re-reads it". On
@@ -158,7 +159,10 @@ describe("the CONTRIBUTION_RANKING projector tuple, as the producer declares it"
     //
     // It went red again on 2026-11-23: #528 (`80dcbbae`) appended `data_provenance`, the served
     // source sentence the card draws verbatim. EIGHT, still not "at least eight".
-    expect(fields).toHaveLength(8);
+    //
+    // And again with the 0.4.103 pin: ac41de18 (2026-12-01) appended the drill keys and the
+    // suggested sentence. TWELVE, still exact.
+    expect(fields).toHaveLength(12);
     expect(fields).toEqual([
       "value_label",
       "value_unit",
@@ -168,6 +172,10 @@ describe("the CONTRIBUTION_RANKING projector tuple, as the producer declares it"
       "threshold_defaulted",
       "method",
       "data_provenance",
+      "explanations",
+      "explanations_withheld",
+      "limits",
+      "drill_unavailable",
     ]);
   });
 
@@ -528,7 +536,9 @@ describe("the withheld-count rule and the counts the allowlist carries anyway", 
       // The control first: the extractor must have found a real tuple. An empty list would make
       // every assertion below vacuous, and this is the exact failure this file was written after.
       expect(competing.length).toBeGreaterThan(5);
-      expect(competing).toContain("verdict"); // a field nobody disputes, read by the same regex
+      // A field nobody disputes, read by the same regex. It was `verdict` until 87282ab2 (2026-12-11)
+      // took `verdict` off this card by ruling; `spread` is the field the card exists to draw.
+      expect(competing).toContain("spread");
 
       // The three completeness-bearing counts travel, BY NAME.
       expect(competing).toContain("methods_compared");
@@ -685,8 +695,8 @@ describe("CONTRIBUTION_RANKING_ROW mirrors the producer's own tuple", () => {
 });
 
 /**
- * ADR-0055 §2's THIRD to SIXTH row mirrors. `VARIANCE_TREE_ROW`, `MULTI_SERIES_ROW`, `SHORTFALL_GRID_ROW`
- * and `DELTA_SET_ROW` are
+ * ADR-0055 §2's THIRD to SEVENTH row mirrors. `VARIANCE_TREE_ROW`, `MULTI_SERIES_ROW`, `SHORTFALL_GRID_ROW`,
+ * `DELTA_SET_ROW` and `WATERFALL_ROW` (from the 0.4.103 pin) are
  * cortex's copies of the producer's own `_PROJECTED_ARCHETYPES` tuples; same discipline as the
  * CONTRIBUTION_RANKING arm above — field for field, in order, plus the payload key.
  */
@@ -695,6 +705,7 @@ describe.each([
   ["MULTI_SERIES", MULTI_SERIES_ROW],
   ["SHORTFALL_GRID", SHORTFALL_GRID_ROW],
   ["DELTA_SET", DELTA_SET_ROW],
+  ["WATERFALL", WATERFALL_ROW],
   ["SOURCE_LEDGER", SOURCE_LEDGER_ROW],
 ] as const)("%s_ROW mirrors the producer's own tuple", (archetype, row) => {
   it.skipIf(FOUND.length === 0)(

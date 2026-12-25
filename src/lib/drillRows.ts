@@ -112,7 +112,7 @@ export function drillKeysDrawn(component: unknown): string[] {
 
 /** The page's verb, under the declared `POST /finance/measure/{fn}`. */
 export const DRILL_PAGE_VERB = "fin_drill_rows";
-/** The file's route (invincible-agent #603). Not in the BFF snapshot at the sibling pin. */
+/** The file's route (invincible-agent #603). In the BFF snapshot from the 0.4.103 pin (8ea4abf8). */
 export const DRILL_DOWNLOAD_PATH = "/finance/drill_rows/download";
 
 export const DRILL_PAGE_DEFAULT = 50;

@@ -6,7 +6,11 @@
  *     "CONTRIBUTION_RANKING": ("rows",
  *                             ("value_label", "value_unit", "scope_label", "verdict",
  *                              "threshold", "threshold_defaulted", "method",
- *                              "data_provenance")),
+ *                              "data_provenance",
+ *                              "explanations", "explanations_withheld", "limits", "drill_unavailable")),
+ *
+ * The last four were appended by ac41de18 (2026-12-01, "the projector carries the drill keys and the
+ * suggested sentence"), mirrored here with the 0.4.103 pin. They are declared, not yet read.
  *
  * `data_provenance` was added as the LAST element by producer #528 (80dcbbae), 2026-11-23 (tuple as
  * of ba70c92a); it is passed through and drawn verbatim (`ServedProvenance`). The seven below were:
@@ -34,5 +38,9 @@ export const CONTRIBUTION_RANKING_ROW = {
     "threshold_defaulted",
     "method",
     "data_provenance",
+    "explanations",
+    "explanations_withheld",
+    "limits",
+    "drill_unavailable",
   ],
 } as const;

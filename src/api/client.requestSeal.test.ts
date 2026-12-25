@@ -315,6 +315,14 @@ const CALLS: Record<string, Case[]> = {
     { name: "plain", op: "GET /askable_measures", run: () => (client as any).fetchAskableMeasures() },
     { name: "with the cell (both keys, repeated domains)", op: "GET /askable_measures", run: () => (client as any).fetchAskableMeasures({ active_persona: "p", active_domains: ["a", "b"] }) },
   ],
+  // The three below were NOT_TRANSPORT ("not in the BFF snapshot at the sibling pin") until the 0.4.103 snapshot
+  // (8ea4abf8) declared them; their reasons are now refused by "a not-in-the-snapshot reason is computed" below.
+  fetchExampleQuestions: [
+    { name: "plain", op: "GET /example_questions", run: () => (client as any).fetchExampleQuestions() },
+    { name: "with the cell (both keys, repeated domains)", op: "GET /example_questions", run: () => (client as any).fetchExampleQuestions({ active_persona: "p", active_domains: ["a", "b"] }) },
+  ],
+  downloadDrillRows: [{ name: "plain", op: "POST /finance/drill_rows/download", run: () => (client as any).downloadDrillRows({ drill: "d", format: "csv" }) }],
+  rerunAnswer: [{ name: "with `rerun`", op: "POST /interview/stream", run: () => (client as any).rerunAnswer({ of: "turn-1", bindings: { period: "2026-Q3" } }, new AbortController().signal) }],
   fetchExportRecipients: [{ name: "plain", op: "GET /export/package/recipients", run: () => (client as any).fetchExportRecipients() }],
   offerExportRecipients: [{ name: "plain", op: "POST /export/package/recipients", run: () => (client as any).offerExportRecipients(["a", "b"]) }],
   startCanvasExport: [
@@ -364,9 +372,6 @@ const NOT_TRANSPORT: Record<string, string> = {
   requestFull: "the typed core, whole-response variant: exercised by fetchEntitlements / healthCheck / fetchIngestSource",
   fileAccessProposal: "POST /access/proposals: CORTEX-PROPOSED (ADR-0062 section 7, Draft; docs/specs/access-request-cards.md), not in the BFF snapshot yet; the wire is spelled once in src/lib/accessProposal.ts and sealed by accessProposal.test.ts",
   fetchIllustrationContent: "GET {content_path}: producer-chosen path from an ILLUSTRATION payload, guarded by gatewayRelativePath; not a BFF op (consumed-routes.md, 'Not BFF routes')",
-  downloadDrillRows: "POST /finance/drill_rows/download (invincible-agent #603, in 0.4.94 at 8c63f83a), not in the BFF snapshot at the sibling pin; the path is spelled once in src/lib/drillRows.ts and the request is sealed by src/components/drill/DrillPanel.test.tsx",
-  fetchExampleQuestions: "GET /example_questions (invincible-agent #754 at c37bcab3, on master at dae054f7), not in the BFF snapshot at the sibling pin; the path is spelled once in src/lib/exampleQuestions.ts and the request is sealed by src/api/client.exampleQuestions.test.ts",
-  rerunAnswer: "POST /interview/stream with `rerun` (invincible-agent ef3d450c, in 0.4.101 at 24ed5d2c): the op is declared, the `rerun` key is not in the BFF snapshot at the sibling pin (0.4.92); the request is sealed against the producer's InterviewRequest at 24ed5d2c by src/lib/rerunTransport.live.test.tsx",
   fetchCaseArtifact: "GET {output_artifact.uri}: the URI the case payload carries (GET /cases/{case_id}/action, a declared op reached untyped through the shared api instance, bearer attached), guarded by gatewayRelativePath",
 };
 
@@ -392,6 +397,26 @@ describe("the population: every exported client function is sealed or declared n
 
   it("CALLS and NOT_TRANSPORT do not overlap", () => {
     expect(Object.keys(CALLS).filter((n) => n in NOT_TRANSPORT)).toEqual([]);
+  });
+
+  // A reason that says "not in the BFF snapshot" is a claim about the snapshot, so it is checked against it: prose
+  // does not expire when the snapshot moves. Three such reasons went stale at 8ea4abf8 and nothing failed.
+  it("a not-in-the-snapshot reason is computed: its op (or its key) really is absent from the snapshot", () => {
+    const claims = Object.entries(NOT_TRANSPORT).filter(([, r]) => /not in the BFF snapshot/.test(r));
+    expect(claims.length, "no reason claims absence -- the arm below checks nothing (instrument)").toBeGreaterThan(0);
+    const stale: string[] = [];
+    for (const [fn, r] of claims) {
+      const op = /^(GET|POST|PUT|PATCH|DELETE) (\/\S*?)[:,( ]/.exec(r);
+      expect(op, `${fn}: a reason claiming absence must lead with the op it claims, "METHOD /path"`).not.toBeNull();
+      const snap = BY_KEY.get(`${op![1]} ${op![2]}`);
+      const key = /the `(\w+)` key is not in the BFF snapshot/.exec(r)?.[1];
+      if (key === undefined && snap) stale.push(`${fn}: ${op![1]} ${op![2]} IS declared -- move it to CALLS`);
+      if (key !== undefined && snap) {
+        const props = objectBranches(snap.op.requestBody?.content?.["application/json"]?.schema).flatMap((b) => Object.keys(b.properties ?? {}));
+        if (props.includes(key)) stale.push(`${fn}: \`${key}\` IS declared on ${op![1]} ${op![2]} -- move it to CALLS`);
+      }
+    }
+    expect(stale).toEqual([]);
   });
 });
 
