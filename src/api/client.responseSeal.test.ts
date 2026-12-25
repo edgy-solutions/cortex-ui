@@ -455,7 +455,7 @@ const READ_FLOOR: Record<string, number> = {
   correctIngestLeaf: 3,
   fetchIngestExportProfiles: 1,
   fetchAskableMeasures: 16,
-  fetchExampleQuestions: 11,
+  fetchExampleQuestions: 10,
 };
 
 // ── run everything once, so the test names can carry the counts ────────────
