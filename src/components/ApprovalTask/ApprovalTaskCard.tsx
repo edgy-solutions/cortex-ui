@@ -1,6 +1,6 @@
 import { SIGN_IN_LINE } from "@/auth/authGate";
 import { CheckCircle2, XCircle, ClipboardCheck } from "lucide-react";
-import type { TaskState } from "@/api/types";
+import type { HumanTask as WireHumanTask } from "@/api/generated/bff";
 import { formatRequestedBy } from "@/lib/requestedBy";
 import { taskStateWord, verbLabel } from "@/lib/taskDeclaration";
 import { documentReviewIngestId } from "@/lib/documents";
@@ -70,11 +70,11 @@ export interface ApprovalTaskPayload {
   task_id: string;
   kind: string;
   /**
-   * THE SHARED UNION, not a second narrower copy. This field used to redeclare four of the
-   * fifteen states, so a task arriving `acknowledged` type-errored here and was fine in
-   * `TaskRef` — one fact, two declarations, and the narrow one governing this surface.
+   * The wire's own type, not a copy. The producer writes `pending`, `superseded`, `timed_out`, or
+   * the decision verb itself, so it is an open `string`, and `pending` is the only value to branch
+   * on. This field once redeclared four states of a hand-held list; that list is gone (#84).
    */
-  task_state?: TaskState;
+  task_state?: WireHumanTask["status"];
   /** The decision that settled it, when this page holds one (`HumanTask.decision`). */
   decision?: string;
   title: string;

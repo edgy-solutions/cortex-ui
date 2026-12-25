@@ -780,6 +780,15 @@ jobs:
       - name: Transport declaration check
         run: npm run check:transport
 
+      # The hand-written types count may only go down (architect 2026-12-17). The suite's
+      # `handTypes.ratchet.test.ts` holds the tree to the committed count; this holds the committed
+      # count to the BASE's, so a PR cannot raise the number to cover a new use. Same base as the
+      # `changes` job: the PR's base sha, or the previous master on a push.
+      - name: Hand-written types count can only go down
+        env:
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: node scripts/check-hand-types-ratchet.mjs "$BASE_SHA"
+
       # ⛔ THE COUNT IS CITED WITH ITS CONCURRENCY, or it is a number without conditions.
       #
       # ⛔ THE COUNT IS PRINTED WITH ITS CONCURRENCY, so an OOM NAMES ITSELF.

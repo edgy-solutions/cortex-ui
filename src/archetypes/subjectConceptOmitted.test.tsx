@@ -16,7 +16,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { cleanup, render } from "@testing-library/react";
 import { SemanticInterpreter } from "@/components/registry/SemanticInterpreter";
-import { LEDGER_FIXTURES } from "@/components/ledger/fixtures/sourceLedger";
+import { LEDGER_FIXTURES } from "./source-ledger/fixtures";
 import { rawFieldsOf } from "@/lib/rawFields";
 import { FLOW_DECOMPOSITION_FIXTURES } from "./flow-decomposition/fixtures";
 import { parityComponents as competing } from "./competing-measures/parityPopulation.testkit";
@@ -208,7 +208,7 @@ describe("the projector omits a null subject_concept: every projected archetype"
   it("the row was really there to lose: every archetype that declares its keys listed it", () => {
     const listed = PROJECTED_ARCHETYPES.filter((a) => drawn(withNull(population(a)[0].component)).raw.includes("subject_concept"));
     const undeclared = PROJECTED_ARCHETYPES.filter((a) => rawFieldsOf({ archetype: a }).status === "no_declaration");
-    expect(undeclared).toEqual(["SOURCE_LEDGER", "INSTANCES_BY_PROPERTY"]);
+    expect(undeclared).toEqual(["INSTANCES_BY_PROPERTY"]);
     expect([...listed, ...undeclared].sort()).toEqual([...PROJECTED_ARCHETYPES].sort());
   });
 

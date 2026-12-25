@@ -106,29 +106,32 @@ const byId = (id: string) => store().artifacts.find((a) => a.id === id)!;
 /** The kinds the served menu above declares (the interim registry table is retired). */
 const DECLARED_KINDS = Object.keys(SERVED_ARCHETYPE);
 
-/** The task-status vocabulary, read from the store's own union. Terminal states are PER
- *  SPECIES (a triage task is acknowledged/redriven, never approved/rejected); only `pending`
- *  is load-bearing for queue filtering, so this list widens over time. */
-const TASK_SRC = readFileSync(path.join(__dirname, "..", "store", "useHumanTaskStore.ts"), "utf8");
-const TASK_STATUSES = (() => {
-  const union = TASK_SRC.match(/status:\s*("pending"(?:\s*\|\s*"[a-z]+")*)/)?.[1] ?? "";
-  return [...union.matchAll(/"([a-z]+)"/g)].map((m) => m[1] as HumanTask["status"]);
-})();
+/** Task statuses as the producer writes them (Lane 1, 2026-12-20). There is no union left to read them from: the
+ *  status is the wire's plain string, which is `pending`, `superseded`, `timed_out`, or the decision verb itself
+ *  (the declaration's, so open-ended). This was derived from the store's six-value union, which lacked the two
+ *  fixed values. Now it is a stated sample: the three fixed values, verbs across the species, and one verb that was
+ *  never on any cortex list. */
+const TASK_STATUSES: readonly HumanTask["status"][] = [
+  "pending", "superseded", "timed_out",
+  "approved", "rejected", "acknowledged", "redriven", "accepted", "withdrawn",
+  "replace_after_resupply",
+];
 
 beforeEach(() => {
   useCanvasStore.getState().clearCanvas();
 });
 
 describe("taskArtifact — the derived populations", () => {
-  it("both derivations actually read their sources — positive control", () => {
+  it("the derived kinds read their source, and the stated statuses carry the contract — positive control", () => {
     // Every sweep below iterates these. A regex that matched nothing would make each of them
     // pass instantly over zero cases and report as coverage.
     expect(DECLARED_KINDS).toContain("grouped_review");
     expect(DECLARED_KINDS).toContain("extraction_refusal");
     expect(DECLARED_KINDS.length).toBeGreaterThanOrEqual(5);
-    expect(TASK_STATUSES).toContain("pending");
-    expect(TASK_STATUSES).toContain("acknowledged");
-    expect(TASK_STATUSES.length).toBeGreaterThanOrEqual(6);
+    // TASK_STATUSES is a stated sample now (see its comment); these name what it must keep.
+    for (const s of ["pending", "superseded", "timed_out", "acknowledged", "replace_after_resupply"]) {
+      expect(TASK_STATUSES).toContain(s);
+    }
   });
 });
 

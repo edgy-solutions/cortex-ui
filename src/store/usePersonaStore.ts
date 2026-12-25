@@ -32,7 +32,7 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 
-import type { Entitlements, EntitlementCell } from "@/api/types";
+import type { Entitlements, Cell as EntitlementCell } from "@/api/generated/bff";
 import { isPlatformDomain, pickableDomains } from "@/lib/platformDomains";
 
 interface PersonaState {

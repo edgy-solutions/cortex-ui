@@ -47,6 +47,21 @@ export function signInLine(err: unknown): string | null {
   return status === 401 ? SIGN_IN_LINE : null;
 }
 
+/**
+ * The HTTP status of a failed call, or null when it carries none: `status` on the error itself (client.ts's
+ * HttpStatusError, a `Response`), else an axios-style `response.status`. Read structurally so this module never imports
+ * the client (client.ts imports it).
+ */
+export function httpStatusOf(err: unknown): number | null {
+  const own = (err as { status?: unknown } | null | undefined)?.status;
+  if (typeof own === "number") return own;
+  const resp = (err as { response?: { status?: unknown } } | null | undefined)?.response?.status;
+  return typeof resp === "number" ? resp : null;
+}
+
+/** A permission-service failure (503 on a gated read): the person can try again; it is not "missing" and not "refused". */
+export const AUTHZ_UNAVAILABLE_LINE = "Authorization is unavailable; try again";
+
 /** The `data-signin` marker for a rendered line: present exactly when the line is the sign-in sentence. */
 export function signInAttr(line: string | null | undefined): { "data-signin"?: "" } {
   return line === SIGN_IN_LINE ? { "data-signin": "" } : {};
