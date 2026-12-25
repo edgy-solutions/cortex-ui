@@ -314,7 +314,7 @@ env:
   #   docs/api: cortex-bff gains GET /example_questions (ExampleQuestion, ExampleQuestionsResponse), POST
   #   /finance/drill_rows/download, and InterviewRequest.rerun; ingest-v1 byte-identical; mcp.openapi.json moved (not read).
   #   Gate: the full suite in a layout with a shared clone of 8ea4abf8 as the sibling invincible-agent.
-  PRODUCER_REF: 8ea4abf836a7075e20593b4d0f92d66243e3700e
+  PRODUCER_REF: cbaa2ec93129a04d365f01986743cadd9e3e19c6
 
 permissions:
   contents: read
