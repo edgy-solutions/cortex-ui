@@ -1,9 +1,9 @@
 {
   "provenance": {
     "sdk_repo": "iagent-mesh-sdk",
-    "sdk_ref": "v0.9.32",
-    "sdk_sha": "0693dc608984276d54e354b7d987bb19d086a42d",
-    "sdk_release": "v0.9.32",
+    "sdk_ref": "v0.9.35",
+    "sdk_sha": "6abd5827ef44373059925cf37a72125a896ad4e1",
+    "sdk_release": "v0.9.35",
     "extractor": "scripts/extract-mesh-sdk-parity.mjs",
     "sources": [
       "iagent_mesh/models.py",
