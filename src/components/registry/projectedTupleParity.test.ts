@@ -46,6 +46,7 @@ import { VARIANCE_TREE_ROW } from "@/archetypes/variance-tree/row";
 import { MULTI_SERIES_ROW } from "@/archetypes/multi-series/row";
 import { SHORTFALL_GRID_ROW } from "@/archetypes/shortfall-grid/row";
 import { DELTA_SET_ROW } from "@/archetypes/delta-set/row";
+import { SOURCE_LEDGER_ROW } from "@/archetypes/source-ledger/row";
 import { CONTRIBUTION_RANKING_ENVELOPE_FIELDS } from "@/archetypes/contribution-ranking/contract";
 
 /** Both names the producer checkout goes by — see the disposition parity seal for why two. */
@@ -694,6 +695,7 @@ describe.each([
   ["MULTI_SERIES", MULTI_SERIES_ROW],
   ["SHORTFALL_GRID", SHORTFALL_GRID_ROW],
   ["DELTA_SET", DELTA_SET_ROW],
+  ["SOURCE_LEDGER", SOURCE_LEDGER_ROW],
 ] as const)("%s_ROW mirrors the producer's own tuple", (archetype, row) => {
   it.skipIf(FOUND.length === 0)(
     "passthrough equals the producer's declared fields, in the producer's order",
@@ -701,7 +703,8 @@ describe.each([
       const projector = readFileSync(FOUND[0], "utf8");
       const declared = declaredFieldsFor(projector, archetype);
       // The control first — an empty extraction would make the equality below vacuous.
-      expect(declared.length).toBeGreaterThanOrEqual(3);
+      // SOURCE_LEDGER carries one field (`summary`); the rest carry three or more.
+      expect(declared.length).toBeGreaterThanOrEqual(archetype === "SOURCE_LEDGER" ? 1 : 3);
       expect(row.passthrough).toEqual(declared);
     },
   );

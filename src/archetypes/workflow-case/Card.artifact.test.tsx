@@ -93,3 +93,33 @@ describe("the case artifact", () => {
     expect(seen).toHaveLength(0);
   });
 });
+
+// These arms close the reviewer's V13 (workflow artifact record) survivor: the opened record draws one row per
+// `visibleKeys(rec)`, so a diagnostic key is drawn only with the `debugTrace` flag on.
+describe.each([
+  ["execution_trace", "TRACE-MARK-7f3a"],
+  ["reasoning", "REASONING-MARK-5d1b"],
+] as const)("the case artifact record carries no %s outside the debug view", (key, mark) => {
+  afterEach(() => window.localStorage.removeItem("cortex.debugTrace"));
+  const open = async () => {
+    reply.data = { title: "SIBLING-MARK-4e8c", [key]: `Step 1: ran the graph query. Step 2: formatted the rows. ${mark}` };
+    const { container } = render(<WorkflowCase {...withArtifact("/cases/X/action")} />);
+    fireEvent.click(container.querySelector("[data-artifact]")!);
+    await waitFor(() => expect(container.querySelector("[data-artifact-record]")).not.toBeNull());
+    return container.querySelector("[data-artifact-record]")!;
+  };
+
+  it("flag off: the record draws its sibling key, not the field", async () => {
+    expect(window.localStorage.getItem("cortex.debugTrace")).toBeNull();
+    const rec = await open();
+    expect(rec.textContent).toContain("SIBLING-MARK-4e8c");
+    expect(rec.textContent).not.toContain(mark);
+  });
+
+  it("flag on: the same record draws the field", async () => {
+    window.localStorage.setItem("cortex.debugTrace", "1");
+    const rec = await open();
+    expect(rec.textContent).toContain("SIBLING-MARK-4e8c");
+    expect(rec.textContent).toContain(mark);
+  });
+});

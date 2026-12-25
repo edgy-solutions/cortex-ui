@@ -1416,3 +1416,33 @@ describe("the document card is chosen from the served review-shape list", () => 
     expect(fetchReviewShapes).not.toHaveBeenCalled();
   });
 });
+
+// These arms close the reviewer's V6 (approval suggestion) survivor: the suggestion entries go through
+// `visibleKeys`, so a diagnostic key is drawn only with the `debugTrace` flag on.
+describe.each([
+  ["execution_trace", "TRACE-MARK-7f3a"],
+  ["reasoning", "REASONING-MARK-5d1b"],
+] as const)("ApprovalTaskCard suggestion carries no %s outside the debug view", (key, mark) => {
+  const value = `Step 1: ran the graph query. Step 2: formatted the rows. ${mark}`;
+  const drawSuggestion = () => {
+    cleanup();
+    render(<ApprovalTaskCard task={task("undeclared_kind", { payload: { suggestion: { amount: 1200, [key]: value } } })} />);
+    return document.querySelector("[data-task-suggestion]");
+  };
+  afterEach(() => window.localStorage.removeItem("cortex.debugTrace"));
+
+  it("flag off: the suggestion draws its sibling entry, not the field", () => {
+    expect(window.localStorage.getItem("cortex.debugTrace")).toBeNull();
+    const section = drawSuggestion();
+    expect(section).not.toBeNull();
+    expect(section!.textContent).toContain("1200");
+    expect(section!.textContent).not.toContain(mark);
+  });
+
+  it("flag on: the same suggestion draws the field", () => {
+    window.localStorage.setItem("cortex.debugTrace", "1");
+    const section = drawSuggestion();
+    expect(section!.textContent).toContain("1200");
+    expect(section!.textContent).toContain(mark);
+  });
+});

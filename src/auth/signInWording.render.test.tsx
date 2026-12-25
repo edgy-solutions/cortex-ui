@@ -6,6 +6,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, cleanup, fireEvent, waitFor, renderHook, act } from "@testing-library/react";
 import { SignInRequiredError } from "./authGate";
+import { HttpStatusError } from "@/api/client";
 
 const SENTENCE = "Your sign-in expired — signing you in again.";
 const signIn = () => new SignInRequiredError(401);
@@ -146,6 +147,43 @@ describe("InlineFigures and FiguresSlideIn (shared status line)", () => {
     await waitFor(() => expect(line(r)).not.toBeNull());
     expect(line(r)!.textContent).toBe("Could not load figures: 403 Forbidden");
   });
+  // saf #854: a 503 is the permission service down, never a missing or empty list, in BOTH figure surfaces.
+  const AUTHZ_FIG = "Authorization is unavailable; try again";
+  const surfaces = [
+    ["InlineFigures", () => render(<InlineFigures artifact={artifact} />)],
+    ["FiguresSlideIn", () => render(<FiguresSlideIn sourceUri="https://x/dm/1" onClose={() => {}} />)],
+  ] as const;
+  for (const [name, mount] of surfaces) {
+    it(`${name}: a 503 reads 'Authorization is unavailable; try again', not 'Could not load figures'`, async () => {
+      c.fetchDataModuleFigures.mockRejectedValue(new HttpStatusError(503, "Service Unavailable"));
+      const r = mount();
+      await waitFor(() => expect(line(r)).not.toBeNull());
+      expect(line(r)!.textContent).toBe(AUTHZ_FIG);
+      expect(line(r)!.hasAttribute("data-signin")).toBe(false);
+    });
+    // Both sides of 503: a 502 below it and a 504 above it keep their line (a `>= 503` would word a 504 as authz).
+    for (const [s, text] of [[502, "Bad Gateway"], [504, "Gateway Timeout"]] as const) {
+      it(`${name}: a ${s} keeps 'Could not load figures: ${s} ${text}'`, async () => {
+        c.fetchDataModuleFigures.mockRejectedValue(new HttpStatusError(s, text));
+        const r = mount();
+        await waitFor(() => expect(line(r)).not.toBeNull());
+        expect(line(r)!.textContent).toBe(`Could not load figures: ${s} ${text}`);
+      });
+    }
+    it(`${name}: the status is read from the number: a bare Error('503 Service Unavailable') keeps its line`, async () => {
+      c.fetchDataModuleFigures.mockRejectedValue(new Error("503 Service Unavailable"));
+      const r = mount();
+      await waitFor(() => expect(line(r)).not.toBeNull());
+      expect(line(r)!.textContent).toBe("Could not load figures: 503 Service Unavailable");
+    });
+  }
+  it("FiguresSlideIn: an empty list says 'No figures to show for this data module.' (true whether none exist or none may be seen)", async () => {
+    c.fetchDataModuleFigures.mockResolvedValue({ figures: [] });
+    const r = render(<FiguresSlideIn sourceUri="https://x/dm/1" onClose={() => {}} />);
+    await waitFor(() => expect(r.container.textContent).toContain("No figures to show for this data module."));
+    expect(r.container.textContent).not.toMatch(/linked/i);
+    expect(line(r)).toBeNull();
+  });
 });
 
 describe("NodeInspector", () => {
@@ -163,6 +201,44 @@ describe("NodeInspector", () => {
   });
   it("any other failure keeps 'Failed to connect to backend'", async () => {
     expect(await open(new Error("boom"))).toContain("Failed to connect to backend");
+  });
+  // saf #851: a withheld node and a missing one are both 404, and the pane says one sentence for both.
+  const NOT_READABLE = "No such node, or you may not read it";
+  const AUTHZ = "Authorization is unavailable; try again";
+  it("a 404 (missing or withheld) reads 'No such node, or you may not read it'", async () => {
+    const text = await open(new HttpStatusError(404, "Not Found"));
+    expect(text).toContain(NOT_READABLE);
+    expect(text).not.toContain("Failed to connect to backend");
+    expect(text).not.toContain(AUTHZ);
+  });
+  it("a 503 (permission service down) reads 'Authorization is unavailable; try again'", async () => {
+    const text = await open(new HttpStatusError(503, "Service Unavailable"));
+    expect(text).toContain(AUTHZ);
+    expect(text).not.toContain("Failed to connect to backend");
+    expect(text).not.toContain(NOT_READABLE);
+  });
+  it("a 502, 504, 500, 403 or 405 keeps 'Failed to connect to backend', with its status in details", async () => {
+    // Both sides of each worded status: 403/405 around 404, 502/504 around 503 (a `>=` or a 4xx range survives otherwise).
+    for (const s of [502, 504, 500, 403, 405]) {
+      cleanup();
+      const text = await open(new HttpStatusError(s, "X"));
+      expect(text).toContain("Failed to connect to backend");
+      expect(text).toContain(`${s} X`);
+      expect(text).not.toContain(NOT_READABLE);
+      expect(text).not.toContain(AUTHZ);
+    }
+  });
+  it("a worded 404 or 503 is the sentence alone: no details key, so the pane shows nothing beyond it", async () => {
+    for (const [s, line] of [[404, NOT_READABLE], [503, AUTHZ]] as const) {
+      cleanup();
+      const text = await open(new HttpStatusError(s, "X"));
+      expect(text).toContain(`"error": "${line}"`);
+      expect(text).not.toContain("details");
+      expect(text).not.toContain(`${s} X`);
+    }
+  });
+  it("the status is read from the number, not the message: a bare Error('404 Not Found') is not worded", async () => {
+    expect(await open(new Error("404 Not Found"))).toContain("Failed to connect to backend");
   });
 });
 
