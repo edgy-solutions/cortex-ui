@@ -7,10 +7,8 @@ import type { AnsweredWith } from "@/api/types";
 import { useCallback, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { streamInterviewResponse } from "@/api/client";
-import type {
-  StreamEvent,
-  InterviewRequest,
-} from "@/api/types";
+import type { StreamEvent } from "@/api/types";
+import type { InterviewRequest } from "@/api/generated/bff";
 import {
   useInterviewStore,
   type Message,

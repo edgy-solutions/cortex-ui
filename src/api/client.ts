@@ -37,12 +37,9 @@ import {
   type AccessProposalBody,
   type AccessProposalFiled,
 } from "@/lib/accessProposal";
-import {
-  type StreamEvent,
-  type InterviewRequest,
-} from "./types";
+import { type StreamEvent } from "./types";
 import type { Operations as BffOperations } from "./generated/bff";
-import type { DecisionSubgraphRequest, Entitlements, HeaderEdit_field, HumanTaskActRequest_reason_code } from "./generated/bff";
+import type { DecisionSubgraphRequest, Entitlements, HeaderEdit_field, HumanTaskActRequest_reason_code, InterviewRequest } from "./generated/bff";
 import type { Operations as V1Operations } from "./generated/ingestV1";
 import { QUEUE_READ_TIMEOUT_MS } from "@/lib/queueReadBound";
 

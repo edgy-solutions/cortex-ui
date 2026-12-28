@@ -78,12 +78,12 @@ describe("the outgoing body is built from the constant, never a typed literal", 
   });
 
   it("the request type carries no `slots` field for a pick to land in by mistake", () => {
-    const types = readFileSync(path.join(__dirname, "./types.ts"), "utf8");
-    const interviewRequest = types.slice(
-      types.indexOf("export interface InterviewRequest"),
-      types.indexOf("// ── ADR-0026 entitlement matrix"),
-    );
-    expect(interviewRequest).toContain("bound_slots?: Record<string, string>");
+    // The request type is the generated one (src/api/generated/bff.ts), so that is the text read.
+    const bff = readFileSync(path.join(__dirname, "./generated/bff.ts"), "utf8");
+    const start = bff.indexOf("export type InterviewRequest = {");
+    expect(start, "InterviewRequest not found in generated/bff.ts").toBeGreaterThanOrEqual(0);
+    const interviewRequest = bff.slice(start, bff.indexOf("\n};", start));
+    expect(interviewRequest).toContain("bound_slots?: { [k: string]: string } | null");
     expect(interviewRequest).not.toMatch(/^\s*slots\??:/m);
   });
 });
