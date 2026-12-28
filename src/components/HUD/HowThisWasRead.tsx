@@ -22,12 +22,13 @@ import { ConfidenceBar } from "./ConfidenceBar";
 import { fallbackVerbLabel, fallbackSubjectLabel } from "@/lib/confidence";
 import {
   presentFallbackReason,
+  readSubjectCandidates,
   type RouteSeverity,
-  type FallbackReason,
+  type SubjectCandidate,
 } from "@/lib/routing";
 import { slotSourceWords, rowSource } from "@/lib/slotSourceWords";
 import { interpretationRows, rowName, rowValue } from "@/components/AgenticCanvas/InterpretationStrip";
-import type { Artifact, SubjectCandidate } from "@/api/types";
+import type { Artifact } from "@/api/types";
 import type { LiveRead, LiveRowState } from "@/lib/liveRead";
 import { BreakAtUrlSeparators } from "./BreakAtUrlSeparators";
 
@@ -88,6 +89,7 @@ export function HowThisWasRead() {
     (decision.fallback_reason ? presentFallbackReason(decision.fallback_reason).title : null);
 
   const rows = artifact ? interpretationRows(artifact) : [];
+  const pool = readSubjectCandidates(decision.candidates);
 
   return (
     <motion.div
@@ -120,9 +122,9 @@ export function HowThisWasRead() {
               />
             )}
             {/* LOSERS FIRST-CLASS. The winner AND what it beat, rendered only when captured. */}
-            {decision.candidates && decision.candidates.length > 0 && (
+            {pool.length > 0 && (
               <CandidatePool
-                candidates={decision.candidates}
+                candidates={pool}
                 winnerUri={decision.about.uri}
                 winnerConfidence={decision.about.confidence}
                 showScores={detailed}
@@ -498,7 +500,7 @@ const SEVERITY_STYLES: Record<
  * domain_scope_excluded become visible to the user instead of hiding in
  * logs — the whole point of the visualizer arriving after those fixes.
  */
-function FallbackBanner({ reason }: { reason: FallbackReason }) {
+function FallbackBanner({ reason }: { reason: string }) {
   const { title, detail, severity } = presentFallbackReason(reason);
   const s = SEVERITY_STYLES[severity];
   return (

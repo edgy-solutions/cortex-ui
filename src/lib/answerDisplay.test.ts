@@ -24,7 +24,9 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, it, expect } from "vitest";
-import type { Artifact, RouteDecision } from "@/api/types";
+import type { Artifact } from "@/api/types";
+import type { RouteDecision } from "@/api/generated/bff";
+import { routeDecision } from "@/lib/routeDecision";
 import {
   answerSummary,
   hasCapturedSummary,
@@ -46,7 +48,7 @@ const PRODUCED_FOR: Artifact["produced_for"] = {
 /** A grounded route: a resolved INSTANCE ("Customer 360") of a CLASS ("Dashboard"), and a
  *  verb. These three strings are the raw material a synthesizer would reach for, so the
  *  never-synthesize assertions below check for them by name. */
-const ROUTING: RouteDecision = {
+const ROUTING: RouteDecision = routeDecision({
   about: {
     label: "Dashboard",
     uri: "urn:x:Dashboard",
@@ -63,7 +65,7 @@ const ROUTING: RouteDecision = {
     candidate_count: 1,
   },
   handled_by: { engine_name: "Engine A", provider: "engine_a_lookup_ownership" },
-};
+});
 
 const answer = (o: Partial<Artifact> = {}): Artifact => ({
   id: "a1",
@@ -454,7 +456,7 @@ describe("answerSPO — the provenance the card carries forward", () => {
     // "How many dashboards are there" resolves no instance. The card still needs a subject,
     // and the class is the honest one — both fields then agree by construction.
     const spo = answerSPO(
-      answer({ routing: { ...ROUTING, about: { ...ROUTING.about, instance_label: undefined } } }),
+      answer({ routing: { ...ROUTING, about: { ...ROUTING.about, instance_label: "" } } }),
     );
 
     expect(spo.subjectLabel).toBe("Dashboard");

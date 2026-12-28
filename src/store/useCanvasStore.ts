@@ -1,5 +1,6 @@
 import { create } from "zustand";
-import type { Artifact, RouteDecision, Source, GraphTraceNode } from "@/api/types";
+import type { Artifact, Source, GraphTraceNode } from "@/api/types";
+import type { RouteDecision } from "@/api/generated/bff";
 import { TASK_ARTIFACT_PREFIX } from "@/lib/taskArtifact";
 import { INGEST_ARTIFACT_PREFIX } from "@/lib/ingestArtifact";
 import {

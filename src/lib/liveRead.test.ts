@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import type { RouteDecision, StreamEvent } from "@/api/types";
+import type { StreamEvent } from "@/api/types";
+import type { RouteDecision } from "@/api/generated/bff";
 import { foldLiveRead, type LiveRead } from "./liveRead";
 
 const stage = (kind: string, status: "started" | "completed" | "failed") =>

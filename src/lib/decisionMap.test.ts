@@ -33,7 +33,9 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, it, expect } from "vitest";
-import type { RouteDecision, GraphTraceNode } from "@/api/types";
+import type { GraphTraceNode } from "@/api/types";
+import type { RouteDecision } from "@/api/generated/bff";
+import { routeDecision } from "@/lib/routeDecision";
 import type { DecisionSubgraphResponse } from "@/api/client";
 import {
   buildCorridorData,
@@ -55,7 +57,7 @@ import {
  * The candidate pool is deliberately NOT in score order — 0.94, then 0.17, then 0.62 — so
  * "preserved verbatim" and "silently re-ranked" cannot both pass.
  */
-const ROUTING: RouteDecision = {
+const ROUTING: RouteDecision = routeDecision({
   about: {
     label: "Dashboard",
     uri: "urn:x:Dashboard",
@@ -78,7 +80,7 @@ const ROUTING: RouteDecision = {
     { uri: "urn:x:Report", label: "Report", score: 0.62 },
   ],
   acting: { persona: "DATA_STEWARD", domains: ["FINANCE", "RISK"] },
-};
+});
 
 /** The captured walk: subject → ancestor → output, reached over a real verb edge. The
  *  `resolved_subject` node carries a DIFFERENT uri from routing.about on purpose — the
@@ -214,7 +216,8 @@ describe("buildCorridorData — the corridor renders CAPTURED routing, never a c
     // A corridor with one lonely spine is the honest picture of a decision that evaluated
     // nothing. Padding it with the class hierarchy, or re-using the trace nodes as
     // pseudo-candidates, would manufacture a contest that never happened.
-    const bare: RouteDecision = { ...ROUTING, candidates: undefined };
+    // A record without the field at all, which the wire type no longer allows, hence the cast.
+    const bare = { ...ROUTING, candidates: undefined } as unknown as RouteDecision;
     const data = buildCorridorData(bare, TRACE, [], live());
 
     expect(data.subject.candidates).toEqual([]);
@@ -230,7 +233,8 @@ describe("buildCorridorData — the corridor renders CAPTURED routing, never a c
     expect(buildCorridorData(ROUTING, TRACE, ALTS, live()).actingPersona).toBe("DATA_STEWARD");
     expect(buildCorridorData(ROUTING, TRACE, ALTS, live()).actingDomains).toEqual(["FINANCE", "RISK"]);
 
-    const anon = buildCorridorData({ ...ROUTING, acting: undefined }, TRACE, ALTS, live());
+    // A record without `acting` at all, which the wire type no longer allows, hence the cast.
+    const anon = buildCorridorData({ ...ROUTING, acting: undefined } as unknown as RouteDecision, TRACE, ALTS, live());
     expect(anon.actingPersona).toBeNull();
     expect(anon.actingDomains).toEqual([]);
   });
@@ -510,11 +514,11 @@ describe("collectCapturedDecision — what the map asks the live graph about", (
   it("degrades every label to its URI fragment rather than to an empty string", () => {
     // Labels feed both the corridor text and the map spine. An empty one renders a nameless
     // box that cannot be pointed at in a demo; the fragment is short, ugly and true.
-    const thin: RouteDecision = {
+    const thin: RouteDecision = routeDecision({
       ...ROUTING,
       about: { label: "", uri: "urn:x:ns#Dashboard", confidence: 0.5 },
       candidates: [{ uri: "urn:x:Lakehouse" }],
-    };
+    });
     const captured = collectCapturedDecision(thin, [{ uri: "urn:x:Team", label: "", role: "output_class" }], []);
 
     expect(captured.subjectLabel).toBe("Dashboard");
@@ -525,11 +529,11 @@ describe("collectCapturedDecision — what the map asks the live graph about", (
   it("survives a completely empty capture instead of throwing into the map render", () => {
     // The pending shape: routing arrived, the walk did not. This runs inside a DecisionMap
     // effect, so a throw here is a blank HUD panel with no error surface.
-    const empty: RouteDecision = {
+    const empty: RouteDecision = routeDecision({
       about: { label: "", uri: "", confidence: 0 },
       action: { label: "", iri: "", confidence: 0, classify_called: false, candidate_count: 0 },
       handled_by: { engine_name: "", provider: "" },
-    };
+    });
     const captured = collectCapturedDecision(empty, [], []);
 
     expect(captured.classUris).toEqual([]);

@@ -73,27 +73,24 @@ function formatElapsed(ms: number): string {
  *
  * Mounts only when the step is loading; unmounts when status changes
  * to done/error, so the interval stops cleanly with no lingering setInterval.
+ *
+ * It counts from `startedAt` ONLY, even when the stage event carried an
+ * `elapsed_ms`. That number is ms from the start of the stream to the
+ * event, a fixed point in time, so drawing it on a running step froze the
+ * counter (the gateway sends it on every stage event since iagent #1012).
  */
-function ElapsedTicker({
-  startedAt,
-  elapsedMsOverride,
-}: {
-  startedAt?: number;
-  elapsedMsOverride?: number;
-}) {
+function ElapsedTicker({ startedAt }: { startedAt?: number }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const t = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(t);
   }, []);
-  const ms =
-    typeof elapsedMsOverride === "number"
-      ? elapsedMsOverride
-      : startedAt
-      ? now - startedAt
-      : 0;
+  const ms = startedAt ? now - startedAt : 0;
   return (
-    <span className="font-mono text-[10px] text-slate-500 tabular-nums">
+    <span
+      data-step-elapsed
+      className="font-mono text-[10px] text-slate-500 tabular-nums"
+    >
       {formatElapsed(ms)}
     </span>
   );
@@ -171,10 +168,7 @@ export function ThinkingCard({ steps }: ThinkingCardProps) {
                 {/* Elapsed time — only on active stages so users see
                     "something is happening", not "stalled". */}
                 {isLoading && (
-                  <ElapsedTicker
-                    startedAt={step.startedAt}
-                    elapsedMsOverride={step.elapsedMs}
-                  />
+                  <ElapsedTicker startedAt={step.startedAt} />
                 )}
 
                 {/* Loading bar for "retrieving" — the database-flavored
