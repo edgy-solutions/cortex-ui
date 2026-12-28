@@ -75,7 +75,7 @@ export interface ThinkingStep {
   reportedOrder?: number;
   /** Set when the step entered `loading` (used for elapsed-time display). */
   startedAt?: number;
-  /** Reported by event; if absent, ThinkingCard derives from startedAt. */
+  /** The stage event's `elapsed_ms`, stored as served. Not drawn: the running counter counts from startedAt. */
   elapsedMs?: number;
 }
 

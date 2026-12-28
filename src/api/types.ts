@@ -252,7 +252,9 @@ export type StreamEvent =
         verb_iri?: string;
         n_candidates?: number;
       };
-      /** ms since pipeline_start; used by ThinkingCard for elapsed display. */
+      /** ms from the start of the stream to this event: a point in time, not the stage's duration.
+          Stored on the step; ThinkingCard does not draw it (its running counter counts from
+          `startedAt`, so a served number cannot freeze it). */
       elapsed_ms?: number;
     }
   | {
