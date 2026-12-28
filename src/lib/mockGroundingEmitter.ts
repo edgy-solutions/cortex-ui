@@ -1,6 +1,8 @@
-import type { StreamEvent, RouteDecision, Source, GraphTraceNode } from "@/api/types";
+import type { StreamEvent, Source, GraphTraceNode } from "@/api/types";
+import type { RouteDecision } from "@/api/generated/bff";
 import type { DashboardUI } from "@platform/iagent-contracts";
 import { readRuntimeConfig } from "@/config";
+import { routeDecision } from "@/lib/routeDecision";
 
 /**
  * Mock grounding-event emitter.
@@ -682,7 +684,7 @@ function buildMockSequenceForQuery(query: string): {
     // production query results here — production identifiers and PII
     // must not enter source.
     return {
-      decision: {
+      decision: routeDecision({
         about: {
           label: "Catalog Asset",
           uri: "http://invincible-agent/idp#Dataset",
@@ -703,7 +705,7 @@ function buildMockSequenceForQuery(query: string): {
           provider: "engine_a_lookup_ownership",
           endpoint_url: "http://iagent-engine-a:8081/analyze",
         },
-      },
+      }),
       sources: [
         {
           type: "catalog_asset",
@@ -742,7 +744,7 @@ function buildMockSequenceForQuery(query: string): {
   }
   if (q.includes("grenade") || q.includes("assembly") || q.includes("manufactur")) {
     return {
-      decision: {
+      decision: routeDecision({
         about: {
           label: "Manufacturing Work Instruction",
           uri: "http://edgy-solutions.com/ontology/mfg#WorkInstruction",
@@ -761,7 +763,7 @@ function buildMockSequenceForQuery(query: string): {
           provider: "engine_w_weaviate_expert_work_instruction",
           endpoint_url: "http://iagent-engine-w:8088/query_knowledge",
         },
-      },
+      }),
       sources: [
         {
           type: "document",
@@ -808,7 +810,7 @@ function buildMockSequenceForQuery(query: string): {
   // Default: maintenance procedure flavor — lower confidence to
   // demonstrate the honest-low-confidence display.
   return {
-    decision: {
+    decision: routeDecision({
       about: {
         label: "Procedure Step",
         uri: "https://spec.industrialontologies.org/ontology/maintenance/MaintenanceReferenceOntology/ProcedureStep",
@@ -827,7 +829,7 @@ function buildMockSequenceForQuery(query: string): {
         provider: "engine_e_neo4j_expert_procedure_step",
         endpoint_url: "http://iagent-engine-e:8086/query_graph",
       },
-    },
+    }),
     sources: [
       {
         type: "graph_node",

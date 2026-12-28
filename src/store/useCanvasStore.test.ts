@@ -23,7 +23,9 @@
  * That is characterized explicitly, so nobody mistakes the provenance map for a guard.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import type { Artifact, RouteDecision } from "@/api/types";
+import type { Artifact } from "@/api/types";
+import type { RouteDecision } from "@/api/generated/bff";
+import { routeDecision } from "@/lib/routeDecision";
 import { TASK_ARTIFACT_PREFIX } from "@/lib/taskArtifact";
 import { useCanvasStore, ELECTRIC_COVERED_FIELDS } from "./useCanvasStore";
 
@@ -48,7 +50,7 @@ const seed = (id: string, question_text = "who owns the alpha dashboard?") => ({
   produced_for: PRODUCED_FOR,
 });
 
-const ROUTING: RouteDecision = {
+const ROUTING: RouteDecision = routeDecision({
   about: { label: "Catalog Asset", uri: "urn:x:Dataset", confidence: 0.9 },
   action: {
     label: "Look up ownership",
@@ -62,7 +64,7 @@ const ROUTING: RouteDecision = {
     provider: "engine_a_lookup_ownership",
     endpoint_url: "http://engine-a:8081/analyze",
   },
-};
+});
 
 /**
  * A fully-populated projection row. Every ELECTRIC_COVERED_FIELD here is DELIBERATELY

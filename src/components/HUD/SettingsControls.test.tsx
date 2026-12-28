@@ -6,7 +6,8 @@
  */
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { render, cleanup, fireEvent, act, waitFor } from "@testing-library/react";
-import type { Artifact, RouteDecision } from "@/api/types";
+import type { Artifact } from "@/api/types";
+import type { RouteDecision } from "@/api/generated/bff";
 
 vi.mock("@/api/client", async (orig) => ({ ...(await orig<typeof import("@/api/client")>()), fetchAnswerBody: vi.fn() }));
 vi.mock("@/components/registry/SemanticInterpreter", () => ({

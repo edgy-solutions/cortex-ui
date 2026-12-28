@@ -24,7 +24,9 @@
  * Match key is IDENTITY (uri), strict. A renamed/re-URI'd node reads as
  * gone (ghost), never fuzzy-matched to a successor.
  */
-import type { RouteDecision, GraphTraceNode } from "@/api/types";
+import type { GraphTraceNode } from "@/api/types";
+import type { RouteDecision } from "@/api/generated/bff";
+import { readSubjectCandidates } from "@/lib/routing";
 import type { DecisionSubgraphResponse } from "@/api/client";
 
 export type NodeState = "matched" | "ghost" | "dim" | "capturedOnly";
@@ -209,7 +211,7 @@ export function collectCapturedDecision(
   add(ancestorNode?.uri, ancestorNode?.label);
   add(outputNode?.uri, outputNode?.label);
 
-  const candidates = (routing.candidates ?? []).map((c) => {
+  const candidates = readSubjectCandidates(routing.candidates).map((c) => {
     add(c.uri, c.label);
     return { uri: c.uri, label: c.label || shortUri(c.uri), score: c.score };
   });

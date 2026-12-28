@@ -25,7 +25,9 @@
  * passes vacuously and reads as coverage while being none.
  */
 import { describe, it, expect } from "vitest";
-import type { Artifact, RouteDecision } from "@/api/types";
+import type { Artifact } from "@/api/types";
+import type { RouteDecision } from "@/api/generated/bff";
+import { routeDecision } from "@/lib/routeDecision";
 import {
   subjectInstanceKey,
   computeSameSubjectEdges,
@@ -44,7 +46,7 @@ const PRODUCED_FOR: Artifact["produced_for"] = {
 
 /** `classLabel` and the instance are separate knobs on purpose: the whole point of the key is
  *  that answers can agree on one and disagree on the other. */
-const route = (classLabel: string, instance?: { label: string; id: string }): RouteDecision => ({
+const route = (classLabel: string, instance?: { label: string; id: string }): RouteDecision => (routeDecision({
   about: {
     label: classLabel,
     uri: `urn:x:${classLabel}`,
@@ -61,7 +63,7 @@ const route = (classLabel: string, instance?: { label: string; id: string }): Ro
     candidate_count: 1,
   },
   handled_by: { engine_name: "Engine A", provider: "engine_a_lookup_ownership" },
-});
+}));
 
 const answer = (id: string, routing: RouteDecision | null): Artifact => ({
   id,
@@ -131,9 +133,10 @@ describe("subjectInstanceKey — the same-subject key is the INSTANCE, never the
     const absences: Array<[string, Artifact]> = [
       ["pending row, no routing at all", answer("x", null)],
       ["class-only answer", answer("x", route("Runbook"))],
-      ["flag set, identifier missing", answer("x", { ...route("Dashboard"), about: { label: "D", uri: "u", confidence: 1, instance_resolved: true } })],
-      ["identifier present, flag false", answer("x", { ...route("Dashboard"), about: { label: "D", uri: "u", confidence: 1, instance_resolved: false, instance_identifier: "urn:x:dash:c360" } })],
-      ["identifier is an empty string", answer("x", { ...route("Dashboard"), about: { label: "D", uri: "u", confidence: 1, instance_resolved: true, instance_identifier: "" } })],
+      // No identifier key at all, which the wire type no longer allows, hence the cast.
+      ["flag set, identifier missing", answer("x", { ...route("Dashboard"), about: { label: "D", uri: "u", confidence: 1, instance_resolved: true } as RouteDecision["about"] })],
+      ["identifier present, flag false", answer("x", routeDecision({ ...route("Dashboard"), about: { label: "D", uri: "u", confidence: 1, instance_resolved: false, instance_identifier: "urn:x:dash:c360" } }))],
+      ["identifier is an empty string", answer("x", routeDecision({ ...route("Dashboard"), about: { label: "D", uri: "u", confidence: 1, instance_resolved: true, instance_identifier: "" } }))],
     ];
     expect(absences.length).toBeGreaterThanOrEqual(5); // positive control
 
@@ -145,10 +148,10 @@ describe("subjectInstanceKey — the same-subject key is the INSTANCE, never the
     // is deliberately `=== true` so a JSON round-trip cannot loosen it, while this guard is a
     // bare `&&`. A projector emitting the string "false" would therefore CREATE edges here
     // that the strict check elsewhere would refuse.
-    const stringy = answer("x", {
+    const stringy = answer("x", routeDecision({
       ...route("Dashboard"),
       about: { label: "D", uri: "u", confidence: 1, instance_resolved: "false" as unknown as boolean, instance_identifier: "urn:x:dash:c360" },
-    });
+    }));
 
     expect(subjectInstanceKey(stringy)).toBe("urn:x:dash:c360");
   });
