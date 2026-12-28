@@ -27,7 +27,9 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, it, expect } from "vitest";
-import type { Artifact, RouteDecision } from "@/api/types";
+import type { Artifact } from "@/api/types";
+import type { RouteDecision } from "@/api/generated/bff";
+import { routeDecision } from "@/lib/routeDecision";
 import { STAGE_CARD } from "@/lib/stageConstants";
 import { computeStageEdges, connectedComponents, type StageEdge } from "@/lib/stageEdges";
 import { answerArchetype, answerTopic, archetypeLabel } from "./answerDisplay";
@@ -53,7 +55,7 @@ const route = (
   classLabel: string,
   instance?: { label: string; id: string },
   fallback = false,
-): RouteDecision => ({
+): RouteDecision => (routeDecision({
   about: {
     label: classLabel,
     uri: `urn:x:${classLabel}`,
@@ -71,7 +73,7 @@ const route = (
   },
   handled_by: { engine_name: "Engine A", provider: "engine_a_lookup_ownership" },
   ...(fallback ? { fallback: true } : {}),
-});
+}));
 
 const answer = (
   id: string,

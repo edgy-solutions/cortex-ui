@@ -12,6 +12,7 @@ import {
   presentAbstention,
   readExclusionSplit,
   type RouteSeverity,
+  readSubjectCandidates,
 } from "@/lib/routing";
 import { readPresentation, DECLARED_RENDER_BASIS } from "@/lib/presentationProvenance";
 import { askParentOf } from "@/lib/askFold";
@@ -78,7 +79,8 @@ export function DecisionPathDiagram() {
 
   // Subject-leg losers: the resolver pool minus the winner.
   const winnerUri = routing.about.uri;
-  const subjectLosers = (routing.candidates ?? [])
+  const pool = readSubjectCandidates(routing.candidates);
+  const subjectLosers = pool
     .filter((c) => c.uri !== winnerUri)
     .sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
 
@@ -91,7 +93,7 @@ export function DecisionPathDiagram() {
   // the winner carries its confidence, the losers carry recall, and when
   // the winner's recall rank is low we surface the override explicitly.
   const winnerConfidence = routing.about.confidence;
-  const winnerRecall = (routing.candidates ?? []).find(
+  const winnerRecall = pool.find(
     (c) => c.uri === winnerUri,
   )?.score;
   const topLoserRecall = subjectLosers[0]?.score;

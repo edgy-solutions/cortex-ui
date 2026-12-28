@@ -58,8 +58,14 @@ export interface FallbackPresentation {
  * the `never` default makes a missing case a COMPILE error.
  */
 export function presentFallbackReason(
-  reason: FallbackReason,
+  served: string,
 ): FallbackPresentation {
+  /*
+    The wire types fallback_reason as a string (generated RouteDecision). The cast keeps the
+    switch exhaustive over the list this build knows; a token it has not heard of reaches the
+    `never` default at run time and is drawn as itself.
+  */
+  const reason = served as FallbackReason;
   switch (reason) {
     case "subject_unknown":
     case "no_subject": // legacy alias
@@ -155,6 +161,45 @@ export interface ReadExclusion {
   verb: string;
   gate: string;
   reason: string;
+}
+
+/**
+ * SubjectCandidate — one entry in the resolver's candidate pool, captured
+ * by the supervisor (subject_candidates) with its score. The winner is the
+ * one whose `uri` equals RouteDecision.about.uri; the rest are the losers,
+ * rendered first-class with their scores so the contest is visible.
+ *
+ * The wire does not type these rows, so this is cortex's reading of them, made by
+ * `readSubjectCandidates` below, not a mirror of a served shape.
+ */
+export interface SubjectCandidate {
+  uri: string;
+  label?: string;
+  score?: number;
+}
+
+/**
+ * Read the resolver's candidate pool off a routing record.
+ *
+ * The wire carries `candidates` as rows "as the supervisor recorded it" (`unknown[]` in the
+ * generated RouteDecision), so the shape is read here, once. Every object row is kept: a row
+ * with no `uri` reads as `""` and still renders by its label and score, because an absent
+ * identity is not an absent candidate (decisionMap.test.ts, "never calls a node missing").
+ * `label` and `score` are kept only when they are the right type. A non-object row is
+ * dropped; an absent pool (a record older than the field) reads as empty.
+ */
+export function readSubjectCandidates(candidates: unknown): SubjectCandidate[] {
+  if (!Array.isArray(candidates)) return [];
+  const out: SubjectCandidate[] = [];
+  for (const c of candidates) {
+    if (typeof c !== "object" || c === null) continue;
+    const r = c as Record<string, unknown>;
+    const row: SubjectCandidate = { uri: typeof r.uri === "string" ? r.uri : "" };
+    if (typeof r.label === "string") row.label = r.label;
+    if (typeof r.score === "number" && Number.isFinite(r.score)) row.score = r.score;
+    out.push(row);
+  }
+  return out;
 }
 
 /**
@@ -359,7 +404,7 @@ export function flagStanding(
  * by which gate, in the gate's own words.
  */
 export function presentAbstention(
-  reason: FallbackReason,
+  reason: string,
   excluded: unknown,
 ): FallbackPresentation & { excluded: ReadExclusion[] } {
   const base = presentFallbackReason(reason);

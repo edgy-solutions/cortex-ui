@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { routeDecision } from "@/lib/routeDecision";
 import path from "node:path";
 /**
  * CHARACTERIZATION of the SSE interview turn.
@@ -296,7 +297,7 @@ describe("useInterviewAgent — the Hop 3 no-ops (deliberate, not omissions)", (
   const ELECTRIC_ONLY_EVENTS: StreamEvent[] = [
     {
       type: "route_decision",
-      decision: {
+      decision: routeDecision({
         about: { label: "Catalog Asset", uri: "urn:x:Dataset", confidence: 0.9 },
         action: {
           label: "Look up ownership",
@@ -310,7 +311,7 @@ describe("useInterviewAgent — the Hop 3 no-ops (deliberate, not omissions)", (
           provider: "engine_a_lookup_ownership",
           endpoint_url: "http://engine-a:8081/analyze",
         },
-      },
+      }),
     },
     {
       type: "sources",

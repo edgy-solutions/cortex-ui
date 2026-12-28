@@ -3,7 +3,8 @@ import { render, cleanup } from "@testing-library/react";
 import { HowThisWasRead } from "./HowThisWasRead";
 import { useCanvasStore } from "@/store/useCanvasStore";
 import { useInterviewStore, type Message } from "@/store/useInterviewStore";
-import type { Artifact, RouteDecision } from "@/api/types";
+import type { Artifact } from "@/api/types";
+import type { RouteDecision } from "@/api/generated/bff";
 import type { LiveRead } from "@/lib/liveRead";
 
 const agent = (liveRead?: LiveRead): Message =>

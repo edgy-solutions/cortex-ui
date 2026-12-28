@@ -20,11 +20,13 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { render, cleanup, act } from "@testing-library/react";
-import type { Artifact, RouteDecision } from "@/api/types";
+import type { Artifact } from "@/api/types";
+import type { RouteDecision } from "@/api/generated/bff";
+import { routeDecision } from "@/lib/routeDecision";
 import { DecisionPathDiagram } from "./DecisionPathDiagram";
 import { useCanvasStore } from "@/store/useCanvasStore";
 
-const ROUTING: RouteDecision = {
+const ROUTING: RouteDecision = routeDecision({
   about: { label: "Capability", uri: "urn:x:Capability", confidence: 0.9 },
   action: {
     label: "plan Capability Path",
@@ -38,7 +40,7 @@ const ROUTING: RouteDecision = {
     provider: "engine_o_plan_capability_path",
     endpoint_url: "http://engine-o:8081/analyze",
   },
-};
+});
 
 const row = (id: string, overrides: Partial<Artifact> = {}): Artifact =>
   ({

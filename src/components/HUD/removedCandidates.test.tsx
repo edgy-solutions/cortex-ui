@@ -13,7 +13,8 @@ import { describe, it, expect, afterEach, beforeEach } from "vitest";
 import { render, screen, cleanup } from "@testing-library/react";
 import { DecisionPathDiagram } from "./DecisionPathDiagram";
 import { useCanvasStore } from "@/store/useCanvasStore";
-import type { Artifact, RouteDecision } from "@/api/types";
+import type { Artifact } from "@/api/types";
+import type { RouteDecision } from "@/api/generated/bff";
 
 const routing = (over: Partial<RouteDecision> = {}): RouteDecision =>
   ({

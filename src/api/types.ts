@@ -6,12 +6,10 @@ export {
   MoodType,
 } from '@platform/iagent-contracts';
 
-// The fallback_reason vocabulary + presentation lives in lib/routing so
-// the decision-path visualizer has one source of truth for the enum.
-import type { FallbackReason } from '@/lib/routing';
 import type { ProvenanceFloor } from '@/lib/ingestWire';
 import type { SourcesProvenance } from '@/lib/sourceProvenance';
 import type { HumanTask as WireHumanTask } from './generated/bff';
+import type { RouteDecision } from './generated/bff';
 
 import type {
   DashboardUI,
@@ -72,111 +70,6 @@ export const PIPELINE_STAGES: readonly {
 ];
 
 /**
- * RouteDecision — the structured payload that drives the right-HUD's
- * Routing Decision card. Every field is a projection of a real pipeline
- * response, NEVER synthesized:
- *   about        ← /resolve (subject_uri + confidence + label)
- *   action       ← /classify_predicate (verb_iri + confidence +
- *                  classify_called from Contract A) + compat-walk hops
- *   handled_by   ← the verb edge's `provider` and `endpoint_url`
- *
- * Confidence is the raw float as the pipeline reported it. The UI
- * projects to a bucket for readability; the float is preserved for
- * hover/inspection. Per architect's ruling 2026-06-21: do NOT hide
- * low confidence behind euphemism — show "low confidence — system
- * wasn't sure; you may want to rephrase". Hiding it manufactures
- * confidence the pipeline did not have.
- */
-export interface RouteDecision {
-  about: {
-    label: string;          // human-readable subject class label (NOT the URI)
-    uri: string;            // the actual OntologyClass URI
-    confidence: number;     // raw 0..1 from /resolve
-    /** Instance-resolution provenance (if any), straight from /resolve */
-    instance_resolved?: boolean;
-    instance_identifier?: string;
-    /** Friendly label of the resolved instance (e.g. "Customer 360") —
-     *  the specific thing, vs `label` which is the class ("Dashboard").
-     *  Present when an instance resolved; empty for set/type-level
-     *  queries. The answer summary leads with this when available. */
-    instance_label?: string;
-  };
-  action: {
-    label: string;          // human-readable verb label (e.g. "Search technical manuals")
-    iri: string;            // mesh:retrieveKnowledge etc.
-    confidence: number;     // raw 0..1 from /classify_predicate
-    classify_called: boolean; // Contract A invariant
-    /** Number of candidate verbs the compat-walk surfaced (N=1 is the
-        Contract A N=1 confirmation case). */
-    candidate_count: number;
-    /** OUTPUT-side persona of the verb edge (e.g. "TECH_WRITER",
-     *  "DATA_STEWARD", "AUDITOR"). Source: `owner_persona` property on
-     *  the (input)-[verb]->(output) edge in Neo4j. This is the substrate
-     *  persona — "which type of expert produced this answer" — NOT the
-     *  caller-identity persona (which is a separate future ADR; see
-     *  [[pingsso-claim-gap]] in iagent-mesh-sdk memory). Surfacing it
-     *  in the UI gives an attribution chip on the Routing Decision
-     *  card; the user can see who in the system "owns" this kind of
-     *  answer. Never conflate with caller-identity persona. */
-    owner_persona?: string;
-  };
-  handled_by: {
-    engine_name: string;    // "Engine W" / "Engine E" / "Engine A" / etc.
-    provider: string;       // provider field from the verb edge
-    endpoint_url?: string;  // the actual HTTP endpoint
-  };
-
-  /**
-   * Decision-path visualizer (Part 1) fields. The gateway projection emits
-   * these; older projections may omit them (all optional for backward
-   * compat). "Render only what was captured" — the UI renders these when
-   * present, and honestly shows nothing extra when absent.
-   */
-  /** The supervisor's authoritative status: "matched" | "no_match" |
-   *  "infra_error". */
-  route_status?: string;
-  /** True when routing fell to the Engine A generalist instead of a
-   *  specialist. When true, `fallback_reason` carries WHY. */
-  fallback?: boolean;
-  /** The STRUCTURED closed-enum reason (Part 0). Passed through verbatim
-   *  from the supervisor — see src/lib/routing.ts for presentation. */
-  fallback_reason?: FallbackReason;
-  /** The resolver candidate pool — winner AND the losers it beat, each
-   *  with a score. Rendered losers-first-class so "why did nothing win"
-   *  (or "what did the winner beat") is visible, not just the winner. */
-  candidates?: SubjectCandidate[];
-
-  /**
-   * WHAT AN ELIGIBILITY GATE REMOVED, and which gate removed it.
-   *
-   * THE FAILURE THIS EXISTS TO MAKE VISIBLE. `candidates` is what SURVIVED. Every gate —
-   * domain, arity, argument-fit, permission, the productive-option gate — can delete the only
-   * verb that fits, and the record afterwards shows only the survivors. So an abstention on a
-   * pool of one reads as "the classifier was not sure" when the truth is "the gate deleted the
-   * answer before the classifier saw it". Those need different remedies and the record could
-   * not tell them apart.
-   *
-   * The three fields are the producer's, read verbatim and never interpreted: this surface has
-   * no vocabulary of gates and must not acquire one, or the next gate anyone adds renders as
-   * an unknown token instead of inheriting the trace.
-   */
-  excluded?: ExcludedCandidate[];
-
-  /** Acting-persona provenance — the CALLER persona + domain this decision
-   *  was computed under. Persona-driven routing means the same query can
-   *  pick different verbs under different personas; this is the premise
-   *  that makes such a divergence self-explaining. DISTINCT from
-   *  action.owner_persona (the answerer-side "voice"). */
-  acting?: { persona?: string | null; domains?: string[] };
-}
-
-/**
- * SubjectCandidate — one entry in the resolver's candidate pool, captured
- * by the supervisor (subject_candidates) with its score. The winner is the
- * one whose `uri` equals RouteDecision.about.uri; the rest are the losers,
- * rendered first-class with their scores so the contest is visible.
- */
-/**
  * ExcludedCandidate — one verb an eligibility gate removed, with the gate that removed it and
  * the reason it gave. A silent removal is indistinguishable from "there was never an answer".
  */
@@ -200,12 +93,6 @@ export interface ExcludedCandidate {
   gate: string;
   /** WHY, in the gate's own words. Rendered verbatim; this surface does not paraphrase. */
   reason: string;
-}
-
-export interface SubjectCandidate {
-  uri: string;
-  label?: string;
-  score?: number;
 }
 
 /**

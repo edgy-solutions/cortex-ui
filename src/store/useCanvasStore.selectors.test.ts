@@ -22,7 +22,9 @@
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { renderHook, act } from "@testing-library/react";
-import type { Artifact, RouteDecision, Source, GraphTraceNode } from "@/api/types";
+import type { Artifact, Source, GraphTraceNode } from "@/api/types";
+import type { RouteDecision } from "@/api/generated/bff";
+import { routeDecision } from "@/lib/routeDecision";
 import * as canvasModule from "./useCanvasStore";
 import {
   useCanvasStore,
@@ -42,7 +44,7 @@ const PRODUCED_FOR: Artifact["produced_for"] = {
   entitlement_source: "none",
 };
 
-const ROUTING: RouteDecision = {
+const ROUTING: RouteDecision = routeDecision({
   about: { label: "Catalog Asset", uri: "urn:x:Dataset", confidence: 0.9 },
   action: {
     label: "Look up ownership",
@@ -56,7 +58,7 @@ const ROUTING: RouteDecision = {
     provider: "engine_a_lookup_ownership",
     endpoint_url: "http://engine-a:8081/analyze",
   },
-};
+});
 
 const SOURCE: Source = { type: "catalog_asset", label: "Alpha", uri: "urn:x:alpha", relevance: 1 };
 const TRACE_NODE: GraphTraceNode = {

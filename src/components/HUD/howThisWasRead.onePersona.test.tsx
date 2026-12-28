@@ -18,7 +18,8 @@
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, fireEvent, cleanup } from "@testing-library/react";
-import type { RouteDecision } from "@/api/types";
+import type { RouteDecision } from "@/api/generated/bff";
+import { routeDecision } from "@/lib/routeDecision";
 
 let current: RouteDecision | null = null;
 vi.mock("@/store/useCanvasStore", () => ({
@@ -34,7 +35,7 @@ const CALLER = "DATA_ENGINEER";
 const OWNER = "DATA_STEWARD";
 
 function decision(owner: string, acting: string | null): RouteDecision {
-  return {
+  return routeDecision({
     about: { label: "Catalog Asset", uri: "http://x/idp#Dataset", confidence: 0.94 },
     action: {
       label: "Look up ownership",
@@ -46,7 +47,7 @@ function decision(owner: string, acting: string | null): RouteDecision {
     },
     handled_by: { engine_name: "Engine A", provider: "engine_a", endpoint_url: "http://e/analyze" },
     ...(acting ? { acting: { persona: acting, domains: [] } } : {}),
-  } as RouteDecision;
+  });
 }
 
 /** Every element whose OWN text (not a descendant's) is exactly `s`. */

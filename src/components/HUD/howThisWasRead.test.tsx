@@ -17,7 +17,8 @@ import { useCanvasStore } from "@/store/useCanvasStore";
 import { useInterviewStore } from "@/store/useInterviewStore";
 import { readAnswersPage, readAnswerBody, summaryToArtifact } from "@/lib/answersWire";
 import { SLOT_SOURCE_WORDS } from "@/lib/slotSourceWords";
-import type { Artifact, RouteDecision } from "@/api/types";
+import type { Artifact } from "@/api/types";
+import type { RouteDecision } from "@/api/generated/bff";
 
 const baseRouting = (over: Partial<RouteDecision> = {}): RouteDecision =>
   ({
