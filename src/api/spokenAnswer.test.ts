@@ -141,9 +141,14 @@ describe("the outgoing body is built from the constants, never typed literals", 
   });
 
   it("the request type declares both, so a body cannot carry one alone by mistake", () => {
-    const types = readFileSync(path.join(__dirname, "./types.ts"), "utf8");
-    expect(types).toContain("spoken_slot?: string;");
-    expect(types).toContain("spoken_answer?: string;");
+    // The type is generated from the BFF's OpenAPI schema; slice it out so a field of the same
+    // name on some other type cannot satisfy the check.
+    const bff = readFileSync(path.join(__dirname, "./generated/bff.ts"), "utf8");
+    const start = bff.indexOf("export type InterviewRequest = {");
+    expect(start).toBeGreaterThanOrEqual(0);
+    const body = bff.slice(start, bff.indexOf("\n};", start));
+    expect(body).toContain("spoken_slot?: string | null;");
+    expect(body).toContain("spoken_answer?: string | null;");
   });
 });
 

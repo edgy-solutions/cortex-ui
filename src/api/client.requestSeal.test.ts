@@ -250,7 +250,7 @@ const CALLS: Record<string, Case[]> = {
   fetchNoticeProvenance: [{ name: "plain", op: "GET /notices/{notice_id}/provenance", run: () => client.fetchNoticeProvenance("n1" as never) }],
   streamInterviewResponse: [
     {
-      name: "every field the hand InterviewRequest has",
+      name: "every field the hand-written InterviewRequest had",
       op: "POST /interview/stream",
       run: () =>
         client.streamInterviewResponse(

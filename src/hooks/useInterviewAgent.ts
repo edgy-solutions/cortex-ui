@@ -7,10 +7,8 @@ import type { AnsweredWith } from "@/api/types";
 import { useCallback, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { streamInterviewResponse } from "@/api/client";
-import type {
-  StreamEvent,
-  InterviewRequest,
-} from "@/api/types";
+import type { StreamEvent } from "@/api/types";
+import type { InterviewRequest } from "@/api/generated/bff";
 import {
   useInterviewStore,
   type Message,
@@ -152,7 +150,10 @@ interface SendPayload {
   answeringArtifactId?: string;
   /** Decided once at send by sendReadiness; undefined on the legacy path and in mock mode. */
   cell?: SendCell;
-  /** A measure picked from the askable list. Rides beside the label message; see InterviewRequest.askable_pick. */
+  /**
+   * A measure picked from the askable list, sent as `askable_pick`. The message is only its label.
+   * The server takes the subject from its own list and refuses a verb that is not on it (422).
+   */
   askablePick?: { verb: string; bindings: Record<string, string> };
 }
 
