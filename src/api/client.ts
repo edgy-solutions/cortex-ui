@@ -957,18 +957,24 @@ export interface LineageEdgeDTO {
 }
 export type LineageEdgesResult =
   | { ok: true; edges: LineageEdgeDTO[] }
-  /** `error` is the producer's word verbatim, or `request_failed` / `malformed_reply` for ours. */
+  /** `error` is the producer's code verbatim, or ours: `request_failed`, `malformed_reply`, `malformed_error`. */
   | { ok: false; error: string };
 
 /**
- * Read one `/canvas/lineage_edges` reply. ANY non-empty `error` is a failure, whatever its value,
- * so a failure code nobody has written yet is not read as "no edges". A reply whose `edges` is not
- * a list is a failure too: it is not a read that found nothing.
+ * Read one `/canvas/lineage_edges` reply. ANY `error` other than absent, null or a blank string is a
+ * failure, whatever its value or type, so a code nobody has written yet, or an error served as an
+ * object or a boolean, is not read as "no edges". A non-blank string is kept as the code; any other
+ * value reads as `malformed_error`. A reply whose `edges` is not a list is a failure too.
  */
 export function readLineageReply(data: unknown): LineageEdgesResult {
   if (typeof data !== "object" || data === null) return { ok: false, error: "malformed_reply" };
   const r = data as Record<string, unknown>;
-  if (typeof r.error === "string" && r.error.trim()) return { ok: false, error: r.error.trim() };
+  const err = r.error;
+  if (typeof err === "string") {
+    if (err.trim()) return { ok: false, error: err.trim() };
+  } else if (err !== undefined && err !== null) {
+    return { ok: false, error: "malformed_error" };
+  }
   if (!Array.isArray(r.edges)) return { ok: false, error: "malformed_reply" };
   return { ok: true, edges: r.edges as LineageEdgeDTO[] };
 }

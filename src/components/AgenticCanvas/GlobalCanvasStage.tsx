@@ -742,8 +742,10 @@ export function GlobalCanvasStage() {
       onDrop={onStageDrop}
       onPointerDown={onStageDown}
     >
-      {/* A failed lineage read, said in plain words. Outside the camera transform, so it stays put. */}
-      {isGlobal && sortMode === "GRAPH" && lineageFailed && (
+      {/* A failed lineage read, said in plain words. Outside the camera transform, so it stays put.
+          Not while a card is focused or full-pane: the focus bar sits in the same place, and a focused
+          card has no lineage lines around it. */}
+      {isGlobal && sortMode === "GRAPH" && lineageFailed && !focusId && !fullPane && (
         <div
           role="status"
           data-lineage-failed={lineageFailed}

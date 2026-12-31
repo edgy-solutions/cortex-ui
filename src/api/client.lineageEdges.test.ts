@@ -82,6 +82,15 @@ describe("readLineageReply: what counts as a failure", () => {
   it("ANY non-empty error is a failure, a code nobody has written yet included, even beside edges", () => {
     expect(readLineageReply({ edges: [edge], error: "some_future_code" })).toEqual({ ok: false, error: "some_future_code" });
   });
+  it("an error that is not a string is still a failure: an object, true, 0, false", () => {
+    for (const error of [{ code: "x" }, true, 0, false, []]) {
+      expect(readLineageReply({ edges: [], error })).toEqual({ ok: false, error: "malformed_error" });
+    }
+  });
+  it("an absent or null error is no error", () => {
+    expect(readLineageReply({ edges: [edge] })).toEqual({ ok: true, edges: [edge] });
+    expect(readLineageReply({ edges: [edge], error: null })).toEqual({ ok: true, edges: [edge] });
+  });
   it("an empty or blank error is no error", () => {
     expect(readLineageReply({ edges: [edge], error: "" })).toEqual({ ok: true, edges: [edge] });
     expect(readLineageReply({ edges: [], error: "  " })).toEqual({ ok: true, edges: [] });
