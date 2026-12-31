@@ -21,7 +21,7 @@ vi.mock("./PlanningChrome", () => ({ PlanningChrome: () => null }));
 vi.mock("./CanvasExportButton", () => ({ CanvasExportButton: () => null }));
 vi.mock("@/api/client", async (orig) => ({
   ...(await orig<object>()),
-  fetchLineageEdges: vi.fn().mockResolvedValue([]),
+  fetchLineageEdges: vi.fn().mockResolvedValue({ ok: true, edges: [] }),
   fetchCanvases: vi.fn().mockResolvedValue([]),
   saveCanvases: vi.fn().mockResolvedValue(undefined),
 }));
