@@ -170,9 +170,13 @@ export function GlobalCanvasStage() {
   // Typed cross-answer edges: same-subject (sync, client-side) + lineage
   // (directed, fetched from Engine D's gated endpoint only in GRAPH mode).
   const [lineageEdges, setLineageEdges] = useState<StageEdge[]>([]);
+  // The last lineage read FAILED (its code, verbatim), so the board must say so: drawn with no
+  // lineage lines it would read as "none of these are related", which nobody measured.
+  const [lineageFailed, setLineageFailed] = useState<string | null>(null);
   useEffect(() => {
     if (!isGlobal || sortMode !== "GRAPH") {
       setLineageEdges([]);
+      setLineageFailed(null);
       return;
     }
     const subjects = artifacts
@@ -180,13 +184,20 @@ export function GlobalCanvasStage() {
       .filter((s) => s.urn);
     if (subjects.length < 2) {
       setLineageEdges([]);
+      setLineageFailed(null);
       return;
     }
     let cancelled = false;
-    fetchLineageEdges(subjects).then((es) => {
+    fetchLineageEdges(subjects).then((res) => {
       if (cancelled) return;
+      if (!res.ok) {
+        setLineageEdges([]);
+        setLineageFailed(res.error);
+        return;
+      }
+      setLineageFailed(null);
       setLineageEdges(
-        es.map((e) => ({ from: e.from, to: e.to, kind: "lineage" as const, directed: true })),
+        res.edges.map((e) => ({ from: e.from, to: e.to, kind: "lineage" as const, directed: true })),
       );
     });
     return () => {
@@ -731,6 +742,21 @@ export function GlobalCanvasStage() {
       onDrop={onStageDrop}
       onPointerDown={onStageDown}
     >
+      {/* A failed lineage read, said in plain words. Outside the camera transform, so it stays put. */}
+      {isGlobal && sortMode === "GRAPH" && lineageFailed && (
+        <div
+          role="status"
+          data-lineage-failed={lineageFailed}
+          className="absolute top-3 left-1/2 -translate-x-1/2 z-20 max-w-md px-3 py-2 rounded border border-amber-700/50 bg-slate-950/90 pointer-events-none"
+        >
+          <p className="text-[12px] text-amber-300/90 leading-relaxed text-center">
+            Lineage could not be read, so no lineage lines are drawn. This does not mean these
+            answers are unrelated.
+          </p>
+          <p className="text-[10px] font-mono text-slate-500 text-center mt-1">{lineageFailed}</p>
+        </div>
+      )}
+
       {/* Empty states */}
       {isGlobal && artifacts.length === 0 && (
         <div className="absolute inset-0 flex items-center justify-center">

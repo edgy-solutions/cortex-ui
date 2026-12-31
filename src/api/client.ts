@@ -942,24 +942,48 @@ export async function saveCanvases(canvases: unknown[]): Promise<void> {
 /** Directed 1-hop DataHub lineage edges among the given answered subjects, for
  *  canvas GRAPH mode. Proxied through the gateway → Engine D's GATED endpoint
  *  (the caller's entitlement is applied server-side; lineage they can't see is
- *  never returned). Honest-empty on failure. */
+ *  never returned).
+ *
+ *  A READ THAT FAILED IS NOT A READ THAT FOUND NOTHING. Engine D answers
+ *  `{edges: [], error: "lineage_unavailable"}` when any fetch behind the read fails (one failed
+ *  fetch fails the whole read, ruled 2026-12-31). Taking `edges` alone would draw that as a board
+ *  with no lineage lines, which a person reads as "these assets are not related". So the result
+ *  says which it was, and the caller must show a failure as a failure. */
 export interface LineageEdgeDTO {
   from: string;
   to: string;
   kind: string;
   directed: boolean;
 }
+export type LineageEdgesResult =
+  | { ok: true; edges: LineageEdgeDTO[] }
+  /** `error` is the producer's word verbatim, or `request_failed` / `malformed_reply` for ours. */
+  | { ok: false; error: string };
+
+/**
+ * Read one `/canvas/lineage_edges` reply. ANY non-empty `error` is a failure, whatever its value,
+ * so a failure code nobody has written yet is not read as "no edges". A reply whose `edges` is not
+ * a list is a failure too: it is not a read that found nothing.
+ */
+export function readLineageReply(data: unknown): LineageEdgesResult {
+  if (typeof data !== "object" || data === null) return { ok: false, error: "malformed_reply" };
+  const r = data as Record<string, unknown>;
+  if (typeof r.error === "string" && r.error.trim()) return { ok: false, error: r.error.trim() };
+  if (!Array.isArray(r.edges)) return { ok: false, error: "malformed_reply" };
+  return { ok: true, edges: r.edges as LineageEdgeDTO[] };
+}
+
 export async function fetchLineageEdges(
   subjects: { answer_id: string; urn: string }[],
-): Promise<LineageEdgeDTO[]> {
+): Promise<LineageEdgesResult> {
+  let data: unknown;
   try {
-    const data = (await request("POST /canvas/lineage_edges", { body: { subjects } })) as {
-      edges: LineageEdgeDTO[];
-    };
-    return data.edges ?? [];
+    data = await request("POST /canvas/lineage_edges", { body: { subjects } });
   } catch {
-    return [];
+    // The gateway or the network failed. That is no more "no lineage" than Engine D's error is.
+    return { ok: false, error: "request_failed" };
   }
+  return readLineageReply(data);
 }
 
 // ── Mesh Config ──────────────────────────────────────────

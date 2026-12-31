@@ -18,7 +18,7 @@ vi.mock("@/api/client", () => ({
   fetchBffVersion: vi.fn().mockResolvedValue({ kind: "unreachable" }),
   fetchMenuBlocks: vi.fn().mockResolvedValue(null),
   fetchEntitlements: vi.fn().mockResolvedValue({}),
-  fetchLineageEdges: vi.fn().mockResolvedValue([]),
+  fetchLineageEdges: vi.fn().mockResolvedValue({ ok: true, edges: [] }),
   fetchCanvases: vi.fn().mockResolvedValue([]),
   saveCanvases: vi.fn().mockResolvedValue(undefined),
 }));

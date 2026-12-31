@@ -367,6 +367,7 @@ const NOT_TRANSPORT: Record<string, string> = {
   parseSSE: "pure: parses one SSE block into a StreamEvent",
   buildActBody: "pure: builds the /act body (its keys are sealed through actOnHumanTask's cases)",
   buildInterviewBody: "pure: builds the /interview/stream body (sealed through streamInterviewResponse's cases)",
+  readLineageReply: "pure: reads one /canvas/lineage_edges reply (sealed through fetchLineageEdges in client.lineageEdges.test.ts)",
   opPath: "pure: fills an op's path template (URL building for the raw-fetch and SSE seams)",
   request: "the typed core: exercised by every CALLS case",
   requestFull: "the typed core, whole-response variant: exercised by fetchEntitlements / healthCheck / fetchIngestSource",
